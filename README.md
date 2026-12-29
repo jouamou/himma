@@ -12,6 +12,10 @@ A daily training plan for losing weight and getting fit again, built around one 
 - **Calories and forecast:** a daily target with protein, and a curve that bends as the body gets lighter. After three weeks of weigh-ins it offers a correction.
 - **Meal ideas** from the region you live in. Calories shown are the budget for the meal, not a measurement of the dish.
 
+- **Your day follows Fajr and Isha:** wake, training and sleep times move every day with the prayer times of your city, worked out on the device. Fixed hours are possible too.
+- **Daily words:** one ayah, hadith or known saying a day, with its source. Each kind can be turned off.
+- **Posture:** how to sit, silent two-minute breaks for the office, four minutes for home, and one posture move in every warm-up. Reminders work while the page is open, or through your calendar.
+
 ## Safety limits
 Never below 1,200 kcal (women) or 1,500 kcal (men), never more than 1% of body weight a week, no calorie cut in pregnancy, breastfeeding, a history of eating disorder, or when underweight. Adults only. General guidance, not medical care.
 
@@ -23,11 +27,16 @@ Never below 1,200 kcal (women) or 1,500 kcal (men), never more than 1% of body w
 | Forecast | Day by day; burns 22 kcal less for each kg lost ([Hall](https://pmc.ncbi.nlm.nih.gov/articles/PMC3880593)), 7,700 kcal per kg |
 | Protein | [1.6 g per kg](https://pmc.ncbi.nlm.nih.gov/articles/PMC5867436/), counted on an adjusted weight |
 | Weekly movement | [WHO 2020](https://www.ncbi.nlm.nih.gov/books/NBK566048/) |
+| Prayer times | Sun position with [each country's angles](https://praytimes.org/docs/methods), tested against adhan-js and a printed Moroccan timetable. An estimate: your mosque comes first |
+| Posture | [HSE sitting guidance](https://hse.gov.uk/msd/dse/good-posture.htm), [review of 22 trials](https://pmc.ncbi.nlm.nih.gov/articles/PMC10832142) |
 | Healthy range | [NICE NG246](https://www.nice.org.uk/guidance/NG246/chapter/Identifying-and-assessing-overweight-obesity-and-central-adiposity) |
 
 Design choices without a single source behind them: set and pause lengths, starting dumbbell weights, the day-type multipliers, the two-thirds line, and which months count as hot in each country.
 
-## Files
-`engine.js` all the reasoning · `data.js` exercises, countries, food · `figure.js` the figures · `app.js` screens and player · `sw.js` offline use. Bump the version in `sw.js` when files are added.
+## Words
+Quran text: Uthmani, compared between two published copies; meaning by Saheeh International. Some entries are part of a longer ayah. Hadith: Bukhari, Muslim and Tirmidhi, Arabic and English cut by script from [hadith-api](https://github.com/fawazahmed0/hadith-api). The English of Al-Mutanabbi is our own.
 
-Tests: `node --test "tests/*.test.mjs"`. Font: Lexend (SIL Open Font License).
+## Files
+`engine.js` all the reasoning · `data.js` exercises, countries, food · `figure.js` the figures · `prayer.js` prayer times · `cities.js` towns (GeoNames, CC BY 4.0) · `words.js` daily words · `app.js` screens and player · `sw.js` offline use. Bump the version in `sw.js` when files are added.
+
+Tests: `node --test "tests/*.test.mjs"`. Fonts: Lexend, Readex Pro and Amiri Quran (SIL Open Font License).

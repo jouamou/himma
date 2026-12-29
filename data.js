@@ -7,6 +7,8 @@ const two = (x, y) => [[x, y], [x, y]];
 const lie = (H, F, o) => ({ p: [100, 132], t: -90, H, F, ...o });
 const quad = (H, F, o) => ({ p: [80, 110], t: 74, H: H || two(126, 138), F: F || two(54, 136), ...o });
 
+const sit = (H, o) => ({ p: [74, 106], t: 0, H: H || two(97, 98), F: [[102, 138], [106, 138]], ...o });
+
 /* pat: movement pattern · eq: d dumbbell, b bodyweight · lvl 1 to 3 · imp: jumping · no: skip if this area is sore
    load: starting weight per dumbbell as a share of body weight · spr: seconds per rep · hold: done for time · uni: per side */
 export const EX = [
@@ -57,6 +59,14 @@ export const EX = [
   { id: 'swingleg', n: 'Leg swings', pat: 'warm', lvl: 1, no: [], hold: 1, uni: 1, spr: 1.8, prop: 'wall', tip: 'Hold a wall. Swing one leg forward and back, loose and controlled.', pose: [st([[100, 80], [141, 52]], [[132, 126], [100, 138]]), st([[100, 80], [141, 52]], [[66, 124], [100, 138]])] },
   { id: 'wsquat', n: 'Slow half squats', pat: 'warm', lvl: 1, no: [], hold: 1, spr: 3, tip: 'Go only halfway down. Feel your ankles, knees and hips warm up.', pose: [st(two(110, 78)), { p: [89, 96], t: 22, H: two(140, 62), F: S }] },
   { id: 'calf', n: 'Calf raises', pat: 'warm', lvl: 1, no: [], hold: 1, spr: 2.4, prop: 'wall', tip: 'Rise onto your toes, pause, lower slowly.', pose: [st([[100, 80], [141, 52]]), { p: [100, 75], t: 0, H: [[100, 73], [141, 52]], F: two(100, 130) }] },
+  // posture; desk: fine in an office
+  { id: 'chin', n: 'Chin tucks', pat: 'posture', lvl: 1, no: [], hold: 1, spr: 5, prop: 'chair', desk: 1, tip: 'Look straight ahead. Slide your head back, as if making a double chin. Hold two seconds, release.', pose: [sit(0, { hd: 9 }), sit(0, { hd: -2 })] },
+  { id: 'squeeze', n: 'Shoulder blade squeeze', pat: 'posture', lvl: 1, no: [], hold: 1, spr: 4, prop: 'chair', desk: 1, tip: 'Draw your elbows back and shoulder blades together and down. Hold two seconds, release.', pose: [sit(two(112, 80)), sit(two(86, 88))] },
+  { id: 'tall', n: 'Tall reach', pat: 'posture', lvl: 1, no: ['shoulder'], hold: 1, spr: 6, prop: 'chair', desk: 1, tip: 'Reach up as you breathe in and open your chest. Lower slowly as you breathe out.', pose: [sit(), sit(two(64, 19), { t: -7 })] },
+  { id: 'hipopen', n: 'Standing hip opener', pat: 'posture', lvl: 1, no: [], hold: 1, uni: 1, spr: 6, desk: 1, tip: 'One foot back, heel up. Tuck your hips under until the front of the back hip opens. It undoes sitting.', pose: [{ p: [94, 86], t: 0, H: two(106, 76), F: [[116, 138], [64, 134]] }, { p: [99, 88], t: -6, H: two(110, 78), F: [[116, 138], [64, 134]] }] },
+  { id: 'stand', n: 'Stand up, sit down', pat: 'posture', lvl: 1, no: [], hold: 1, spr: 4, prop: 'chair', desk: 1, tip: 'Slowly, without your hands. Stand fully tall each time.', pose: [st(two(114, 58)), { p: [74, 106], t: 22, H: two(108, 82), F: S }] },
+  { id: 'angel', n: 'Wall angels', pat: 'posture', lvl: 1, no: ['shoulder'], hold: 1, spr: 5, front: 1, tip: 'Back against a wall, arms bent. Slide them up and down, ribs quiet, head and hands close to the wall.', pose: [st([[66, 20], [134, 20]], W), st([[82, -3], [118, -3]], W)] },
+  { id: 'open', n: 'Open the chest', pat: 'posture', lvl: 1, no: [], hold: 1, uni: 1, spr: 5, tip: 'On hands and knees, turn and reach one arm to the ceiling. Follow your hand with your eyes.', pose: [quad([[126, 138], [104, 122]]), quad([[126, 138], [118, 56]])] },
   // stretching; m: what it releases
   { id: 'quadst', n: 'Standing quad stretch', pat: 'stretch', lvl: 1, no: ['knee'], hold: 1, uni: 1, m: ['squat', 'cardio'], prop: 'wall', tip: 'Hold your foot behind you, knees together, hips forward.', pose: [st([[82, 80], [141, 52]], [[80, 86], [100, 138]])] },
   { id: 'hamst', n: 'Seated hamstring stretch', pat: 'stretch', lvl: 1, no: [], hold: 1, m: ['hinge', 'cardio'], tip: 'Legs long, back flat. Reach forward until you feel a gentle pull.', pose: [{ p: [66, 130], t: 48, H: two(118, 124), F: two(121, 136), up: 1 }] },

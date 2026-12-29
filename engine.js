@@ -1,5 +1,7 @@
 // All the reasoning, with no screen code. Sources are listed in SOURCES and in the README.
-import { EX, byId, regionOf, lowerBmi, isHot } from './data.js';
+import { EX, byId, isHot } from './data.js';
+import { prayers } from './prayer.js';
+import { CITIES } from './cities.js';
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), round = (x, s) => Math.round(x / s) * s;
 export const DAY = 864e5;
 export const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -9,9 +11,23 @@ export const daysBetween = (a, b) => Math.round((fromIso(b) - fromIso(a)) / DAY)
 
 export const DEFAULTS = {
   sex: 'm', born: 1985, cm: 175, kg: 85, goal: 78, pace: 'steady', country: 'MA', lowBmi: true, imperial: false, sleep: 7,
-  days: [1, 3, 5], min: 30, at: '18:00', bells: true, step: 2, maxBell: 12, mix: 'move', level: 'new', job: 'sit', sore: [], flags: [], start: '2026-01-01',
+  days: [1, 3, 5], min: 30, at: '18:00', follow: 'prayer', train: 'maghrib', bed: 60, adjF: 0, adjI: 0, city: null, bells: true, step: 2, maxBell: 12, mix: 'move', level: 'new', job: 'sit', sore: [], flags: [], start: '2026-01-01',
 };
 export const age = (p, today = iso(new Date())) => +today.slice(0, 4) - p.born;
+
+// ---------- the day's rhythm ----------
+export const towns = c => (CITIES[c] || '').split(';').filter(Boolean).map(x => { const [n, lat, lon] = x.split(','); return { n, lat: +lat, lon: +lon }; });
+export const SLOTS = { fajr: 'After Fajr', dhuhr: 'After Dhuhr', asr: 'After Asr', before: 'Before Maghrib', maghrib: 'After Maghrib', isha: 'After Isha', clock: 'At a fixed time' };
+const plus = (d, m) => new Date(+d + m * 6e4);
+export const times = (p, day) => prayers(day, p.city || towns(p.country)[0], p.country, { f: p.adjF, i: p.adjI });
+/* When to train, sleep and wake on a given day. Training starts 30 minutes after a prayer, or ends 20 before Maghrib.
+   night: minutes slept if yesterday's bedtime and today's Fajr were both kept */
+export function rhythm(p, day) {
+  const [h, m] = p.at.split(':').map(Number), fixed = fromIso(day); fixed.setHours(h, m, 0, 0);
+  if (p.follow !== 'prayer') return { train: fixed, night: p.sleep * 60 };
+  const t = times(p, day), y = times(p, addDays(day, -1)), key = p.train === 'before' ? 'maghrib' : p.train;
+  return { pr: t, train: p.train === 'clock' ? fixed : p.train === 'before' ? plus(t.maghrib, -p.min - 20) : plus(t[key], 30), bed: plus(t.isha, p.bed), wake: t.fajr, night: Math.round((t.fajr - plus(y.isha, p.bed)) / 6e4) };
+}
 
 // ---------- body and energy ----------
 export const bmi = (kg, cm) => kg / (cm / 100) ** 2;
@@ -23,7 +39,7 @@ export function bmiBand(p, kg = p.kg) {
 export const bmr = (p, kg, today) => 10 * kg + 6.25 * p.cm - 5 * age(p, today) + (p.sex === 'm' ? 5 : -161);
 const PAL = { sit: 1.4, feet: 1.55, hard: 1.7 };
 // 2024 Compendium of Physical Activities
-export const MET = { warm: 2.8, strength: 3.5, cardio: 5, stretch: 2.3, walk: 3.5 };
+export const MET = { posture: 2.3, warm: 2.8, strength: 3.5, cardio: 5, stretch: 2.3, walk: 3.5 };
 export const net = (met, kg, min) => (met - 1) * kg * min / 60;
 
 // noDeficit: calorie cutting is not appropriate without a professional
@@ -143,9 +159,10 @@ export function session(p, day, opt = {}) {
   const wk = weekNo(p, day), block = Math.floor(wk / 4), light = wk % 5 === 4, c = ability(p, day), gentle = opt.short || opt.fasting || light;
   const hot = isHot(p.country, fromIso(day).getMonth()), T = (opt.min || p.min) * 60, letter = (strong(p, day) + wk * Object.values(weekTypes(p.days)).filter(x => x === 'strength').length) % 2 ? 'B' : 'A';
   const ok = id => !byId[id].no.some(x => p.sore.includes(x)), sw = e => { const t = e && byId[opt.swap?.[e.id]]; return t && ok(t.id) ? t : e; };
-  const morning = +p.at.slice(0, 2) < 10, wt = clamp(T * .14 + (morning ? 30 : 0) + (c.older ? 30 : 0), 150, 390), ct = clamp(T * .14, 150, 360);
+  const morning = rhythm(p, day).train.getHours() < 10, wt = clamp(T * .14 + (morning ? 30 : 0) + (c.older ? 30 : 0), 150, 390), ct = clamp(T * .14, 150, 360);
   const steps = [], used = new Set();
-  const warm = WARM[letter === 'A' ? 0 : 1].filter(ok), wn = Math.min(warm.length, Math.max(3, Math.round(wt / 45)));
+  const warm = [...WARM[letter === 'A' ? 0 : 1]]; warm.splice(1, 0, ...['angel', 'chin', 'open'].filter(ok).slice(0, 3).filter((_, i, a) => i === (wk * p.days.length + p.days.filter(d => d < fromIso(day).getDay()).length) % a.length)); // one posture move every time
+  warm.splice(0, warm.length, ...warm.filter(ok)); const wn = Math.min(warm.length, Math.max(3, Math.round(wt / 45)));
   warm.slice(0, wn).forEach(id => steps.push({ k: 'warm', id, sec: Math.round(wt / wn / 5) * 5 }));
   let main = T - total(steps) - ct;
   const add = (e, x) => steps.push({ k: 'work', id: e.id, ...x }), rest = (sec, big) => steps.push({ k: 'rest', sec, big });
@@ -194,6 +211,11 @@ export function energy(p, steps, kg = p.kg) {
 export function parts(steps) {
   const o = []; steps.forEach((s, i) => { const k = s.k === 'work' ? s.part : s.k === 'rest' ? (o.at(-1)?.k ?? 'strength') : s.k; if (o.at(-1)?.k === k) { o.at(-1).sec += s.sec; o.at(-1).n++; } else o.push({ k, sec: s.sec, from: i, n: 1 }); }); return o;
 }
+// Two or four minutes against sitting. The office one is silent and needs no floor.
+export function reset(p, place, n = 0) {
+  const O = [['chin', 'squeeze', 'tall', 'hipopen'], ['stand', 'squeeze', 'chin', 'hipopen']], H = [['chin', 'angel', 'open', 'bridge', 'child'], ['squeeze', 'angel', 'deadbug', 'hipopen', 'child']], l = (place === 'home' ? H : O)[n % 2].filter(id => !byId[id].no.some(x => p.sore.includes(x)));
+  return l.flatMap((id, i) => [...(i ? [{ k: 'rest', sec: 6 }] : []), { k: 'posture', id, sec: (place === 'home' ? 40 : 25) + (byId[id].uni ? 15 : 0) }]);
+}
 export function swaps(p, day, id, off = []) { const e = byId[id]; return EX.filter(x => x.id !== id && x.pat === e.pat && (e.pat !== 'core' || x.hold) && (p.bells || x.eq !== 'd') && x.lvl <= Math.max(ability(p, day).lvl, e.lvl) && (!x.imp || ability(p, day).impact) && !x.no.some(s => p.sore.includes(s))); }
 
 export function meals(p, kcal, protein, fasting) {
@@ -202,22 +224,22 @@ export function meals(p, kcal, protein, fasting) {
 }
 
 // ---------- saved data ----------
-export const fresh = () => ({ v: 1, p: null, weights: {}, waist: {}, days: {}, lifts: {}, swap: {}, done: [], adj: 0, checked: null, set: { voice: true, beep: true, buzz: true } });
+export const fresh = () => ({ v: 1, p: null, weights: {}, waist: {}, days: {}, lifts: {}, swap: {}, done: [], adj: 0, checked: null, set: { voice: true, beep: true, buzz: true, quran: true, hadith: true, said: true, nudge: 0 } });
 export function clean(x) { // never trust a file: keep known fields with sane values
   if (!x || typeof x !== 'object' || x.v !== 1) throw new Error('This is not a Himma backup.');
   const s = fresh(), D = /^\d{4}-\d\d-\d\d$/, num = (v, a, b, d) => Number.isFinite(+v) && v !== null && v !== '' ? clamp(+v, a, b) : d, one = (v, l, d) => l.includes(v) ? v : d, sub = (v, l) => Array.isArray(v) ? l.filter(i => v.includes(i)) : [];
   const dict = (o, f) => { const r = {}; for (const [k, v] of Object.entries(o && typeof o === 'object' ? o : {})) if (D.test(k)) { const y = f(v); if (y !== null) r[k] = y; } return r; };
   if (x.p) { const p = x.p, d = DEFAULTS, y = new Date().getFullYear(); s.p = {
     sex: one(p.sex, ['m', 'f'], 'm'), born: Math.round(num(p.born, y - 100, y - 10, d.born)), cm: num(p.cm, 120, 230, d.cm), kg: num(p.kg, 30, 350, d.kg), goal: num(p.goal, 30, 350, d.goal), pace: one(p.pace, ['easy', 'steady', 'fast'], 'steady'),
-    country: /^[A-Z]{2}$/.test(p.country) ? p.country : 'MA', lowBmi: !!p.lowBmi, imperial: !!p.imperial, sleep: num(p.sleep, 3, 12, 7), days: sub(p.days, [0, 1, 2, 3, 4, 5, 6]), min: num(p.min, 10, 90, 30), at: /^([01]\d|2[0-3]):[0-5]\d$/.test(p.at) ? p.at : d.at,
+    country: /^[A-Z]{2}$/.test(p.country) ? p.country : 'MA', lowBmi: !!p.lowBmi, imperial: !!p.imperial, sleep: num(p.sleep, 3, 12, 7), days: sub(p.days, [0, 1, 2, 3, 4, 5, 6]), min: num(p.min, 10, 90, 30), follow: one(p.follow, ['prayer', 'fixed'], 'prayer'), train: one(p.train, Object.keys(SLOTS), 'clock'), bed: num(p.bed, 0, 300, 60), adjF: num(p.adjF, -30, 30, 0), adjI: num(p.adjI, -30, 30, 0), city: towns(p.country).find(t => t.n === p.city?.n) || null, at: /^([01]\d|2[0-3]):[0-5]\d$/.test(p.at) ? p.at : d.at,
     bells: !!p.bells, step: num(p.step, .5, 5, 2), maxBell: num(p.maxBell, 1, 60, 12), mix: one(p.mix, ['move', 'day'], 'move'), level: one(p.level, ['new', 'some', 'fit'], 'new'), job: one(p.job, ['sit', 'feet', 'hard'], 'sit'),
     sore: sub(p.sore, ['knee', 'back', 'shoulder']), flags: sub(p.flags, ['heart', 'preg', 'meds', 'ed', 'injury']), start: D.test(p.start) ? p.start : iso(new Date()) }; if (!s.p.days.length) s.p.days = [1, 3, 5]; }
   s.weights = dict(x.weights, v => num(v, 30, 350, null)); s.waist = dict(x.waist, v => num(v, 40, 250, null));
-  s.days = dict(x.days, v => v && typeof v === 'object' ? { sleep: num(v.sleep, 0, 14, undefined), walk: num(v.walk, 0, 600, 0), water: num(v.water, 0, 40, 0), fast: !!v.fast, eat: Array.isArray(v.eat) ? v.eat.slice(0, 40).map(e => ({ n: String(e?.n ?? '').slice(0, 60), k: num(e?.k, 0, 5000, 0) })) : [] } : null);
+  s.days = dict(x.days, v => v && typeof v === 'object' ? { sleep: num(v.sleep, 0, 14, undefined), walk: num(v.walk, 0, 600, 0), water: num(v.water, 0, 40, 0), fast: !!v.fast, desk: num(v.desk, 0, 50, 0), eat: Array.isArray(v.eat) ? v.eat.slice(0, 40).map(e => ({ n: String(e?.n ?? '').slice(0, 60), k: num(e?.k, 0, 5000, 0) })) : [] } : null);
   for (const [k, v] of Object.entries(x.lifts || {})) if (Object.hasOwn(byId, k)) s.lifts[k] = { w: num(v?.w, 0, 60, 0), r: num(v?.r, 1, 30, 8) };
   for (const [k, v] of Object.entries(x.swap || {})) if (Object.hasOwn(byId, k) && Object.hasOwn(byId, v)) s.swap[k] = v;
   s.done = (Array.isArray(x.done) ? x.done : []).filter(d => d && D.test(d.d)).slice(-3000).map(d => ({ d: d.d, type: one(d.type, ['strength', 'cardio', 'stretch'], 'strength'), min: num(d.min, 0, 300, 0), kcal: num(d.kcal, 0, 3000, 0) }));
-  s.adj = num(x.adj, -400, 400, 0); s.checked = D.test(x.checked) ? x.checked : null; for (const k of ['voice', 'beep', 'buzz']) s.set[k] = x.set?.[k] !== false; return s;
+  s.adj = num(x.adj, -400, 400, 0); s.checked = D.test(x.checked) ? x.checked : null; for (const k of ['voice', 'beep', 'buzz']) s.set[k] = x.set?.[k] !== false; for (const k of ['quran', 'hadith', 'said']) s.set[k] = x.set?.[k] !== false; s.set.nudge = one(x.set?.nudge, [0, 30, 45, 60], 0); return s;
 }
 
 export const SOURCES = [
@@ -228,6 +250,10 @@ export const SOURCES = [
   ['Weekly movement', 'WHO: 150 to 300 active minutes a week, plus strength work on two or more days.', 'https://www.ncbi.nlm.nih.gov/books/NBK566048/'],
   ['Protein', 'Muscle gains level off at about 1.6 g per kg a day (49 studies, 1,863 people).', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC5867436/'],
   ['Sleep', 'On the same diet, short sleep cut the share of weight lost as fat by 55%. A small study of 10 people, so treat it as a strong hint.', 'https://pubmed.ncbi.nlm.nih.gov/20921542/'],
+  ['Prayer times', 'Worked out on your device from the sun, with the angles used in your country. In Morocco they match the printed Fajr and Isha. Your mosque may differ by a few minutes, which you can adjust.', 'https://praytimes.org/docs/methods'],
+  ['How to sit', 'The UK Health and Safety Executive guidance on screens, chairs and shoulders. It also prefers short breaks often: 5 to 10 minutes an hour beats 20 minutes every two hours.', 'https://hse.gov.uk/msd/dse/good-posture.htm'],
+  ['Posture can be trained', 'In 22 trials with 903 people, strength and stretching improved forward head, rounded shoulders and a rounded upper back, mostly over 6 to 12 weeks. Results varied a lot between trials.', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC10832142'],
+  ['Breaking up sitting', 'Walking 5 minutes every half hour lowered blood sugar and blood pressure. One minute every half hour already lowered blood pressure. A small study of 11 people.', 'https://www.cuimc.columbia.edu/node/25711'],
   ['Calories per activity', '2024 Compendium of Physical Activities. The app counts only what exercise adds, on the cautious side.', 'https://pacompendium.com/conditioning-exercise'],
   ['Healthy weight and background', 'NICE uses lower BMI cut-offs for Asian, Middle Eastern, Black African and African-Caribbean backgrounds, and a waist under half your height.', 'https://www.nice.org.uk/guidance/NG246/chapter/Identifying-and-assessing-overweight-obesity-and-central-adiposity'],
   ['Lowest calorie levels', 'The app never goes below 1,200 kcal for women or 1,500 for men, the lower end of the American Academy of Family Physicians ranges.', 'https://www.aafp.org/pubs/afp/issues/2016/0901/p361-s1.html'],

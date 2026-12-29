@@ -15,6 +15,7 @@ h1{font-size:30px;font-weight:600;letter-spacing:-.03em;line-height:1.2}h2{font-
 .soft{color:var(--soft)}.small{font-size:14.5px}
 .ib{width:46px;height:46px;display:grid;place-items:center;border-radius:50%;flex:none}
 .btn{display:block;width:100%;min-height:56px;padding:12px 20px;border-radius:16px;background:var(--track);color:var(--on);font-weight:600;text-align:center;text-decoration:none}
+a.btn{display:grid;place-items:center}.chips{gap:7px}.chips span{padding-inline:14px}
 .btn.alt{background:var(--wash);color:var(--washink)}.btn.plain{background:none;color:var(--soft);font-weight:500}.btn+.btn{margin-top:10px}
 button:active,.btn:active{opacity:.75}
 .card{background:var(--card);border-radius:22px;padding:4px 18px}.card+.card,.card+.btn{margin-top:12px}
@@ -24,12 +25,19 @@ button:active,.btn:active{opacity:.75}
 .pill{font-size:14.5px;font-weight:500;background:var(--wash);color:var(--washink);min-height:44px;padding:0 16px;border-radius:22px;white-space:nowrap}
 .tip{background:var(--wash);color:var(--washink);border-radius:18px;padding:14px 18px;margin-bottom:12px;font-size:15px}.tip b{display:block;font-weight:600}.tip .pill{background:var(--card);margin:10px 6px 0 0}
 .big{font-size:clamp(44px,14vw,60px);font-weight:600;letter-spacing:-.045em;line-height:1.1;margin:6px 0 4px}.big small{font-size:17px;font-weight:500;letter-spacing:0;color:var(--soft)}
+/* daily words */
+@font-face{font-family:Mushaf;src:url(amiri-quran.woff2) format('woff2');font-display:swap}@font-face{font-family:Readex;src:url(readex-ar.woff2) format('woff2');font-weight:300 700;font-display:swap}
+.word{display:block;width:100%;text-align:center;padding:20px 4px 24px}.word span,.word small{display:block}.word .ar{font:500 20px/1.8 Readex,'Noto Sans Arabic',sans-serif;margin-bottom:4px}.word .ar.q{font:400 25px/2.05 Mushaf,'Amiri Quran',serif}.word .en{font-size:15.5px;text-wrap:balance}.word small{font-size:13.5px;color:var(--soft);margin-top:4px}
+.word.full{padding:26px 0 8px}.word.full .ar{font-size:25px}.word.full .ar.q{font-size:29px}.word.full .en{font-size:18px}
+.slots{display:flex;justify-content:space-between;width:100%;padding:4px 0 18px}.slots span{color:var(--soft);font-size:14.5px}.slots span:nth-child(2):not(:last-child){text-align:center}.slots span:last-child{text-align:right}.slots b{display:block;color:var(--ink);font-size:20px;font-weight:600;letter-spacing:-.02em}
+.link{color:var(--track);font-weight:500;min-height:44px;font-size:15px}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.pin circle{fill:var(--track);stroke:none}.pin text{fill:var(--on);stroke:none;font:600 9px Lexend,sans-serif;text-anchor:middle}.pts{list-style:none;padding:0;counter-reset:n;margin:14px 0 10px}.pts li{counter-increment:n;display:flex;gap:12px;padding:8px 0}.pts li::before{content:counter(n);font-weight:600;color:var(--track);min-width:14px}
 /* the lap: a session drawn as one turn of a running track */
 .lap{position:relative;margin:6px 0 14px}.lap svg.oval{width:100%;height:auto;fill:none;overflow:visible}
 .oval path{stroke-width:15;stroke-linecap:butt}.lane{stroke:var(--line)}.warm,.stretch{stroke:color-mix(in srgb,var(--track) 38%,var(--ground))}.strength{stroke:var(--track)}.cardio{stroke:var(--ink)}
 .lap .in{position:absolute;inset:0;display:grid;place-content:center;text-align:center}.lap .in b{font-size:56px;font-weight:600;letter-spacing:-.05em;line-height:1}.lap .in span{color:var(--soft);font-size:15px;margin-top:4px}
 .key{display:grid;grid-template-columns:repeat(auto-fit,minmax(68px,1fr));gap:8px;margin-bottom:18px}.key div{font-size:14.5px;color:var(--soft);border-top:5px solid;padding-top:8px}.key b{display:block;color:var(--ink);font-weight:600;font-size:17px}
-.key .warm,.key .stretch{border-color:color-mix(in srgb,var(--track) 38%,var(--ground))}.key .strength{border-color:var(--track)}.key .cardio{border-color:var(--ink)}
+.key .warm,.key .stretch,.key .posture{border-color:color-mix(in srgb,var(--track) 38%,var(--ground))}.key .strength{border-color:var(--track)}.key .cardio{border-color:var(--ink)}
 /* choices */
 .seg{display:flex;background:var(--line);border-radius:15px;padding:4px;gap:2px}.seg label{flex:1;position:relative}.seg input,.chips input{position:absolute;opacity:0;inset:0;width:100%;height:100%;cursor:pointer;margin:0}
 .seg span{display:grid;place-items:center;min-height:46px;border-radius:12px;font-size:15px;line-height:1.2;padding:3px 6px;text-align:center;color:var(--soft)}.seg input:checked+span{background:var(--card);color:var(--ink);font-weight:600}

@@ -9,11 +9,11 @@ function joint(a, b, L, s) {
 }
 const PROPS = {
   wall: `<path d="M145-10V${G}"/>`, table: `<path d="M134 77h44M142 77v${G - 77}M170 77v${G - 77}"/>`,
-  bench: `<path d="M130 81h40M136 81v${G - 81}M164 81v${G - 81}"/>`, chair: `<path d="M58 113h32M62 60v${G - 60}M86 113v${G - 113}"/>`,
+  bench: `<path d="M130 81h40M136 81v${G - 81}M164 81v${G - 81}"/>`, desk: `<path d="M58 113h32M60 58v55M84 113v${G - 113}M62 113v${G - 113}M94 92h56M146 92v${G - 92}M97 88h15M128 92v-8M122 40l5 44"/>`, chair: `<path d="M58 113h32M62 60v${G - 60}M86 113v${G - 113}"/>`,
 };
 export function mix(A, B, k) {
   const v = (a, b) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k)];
-  return { p: v(A.p, B.p), t: lerp(A.t, B.t, k), c: lerp(A.c || 0, B.c || 0, k), H: A.H.map((h, i) => v(h, B.H[i])), F: A.F.map((h, i) => v(h, B.F[i])), up: A.up };
+  return { p: v(A.p, B.p), t: lerp(A.t, B.t, k), c: lerp(A.c || 0, B.c || 0, k), hd: lerp(A.hd || 0, B.hd || 0, k), H: A.H.map((h, i) => v(h, B.H[i])), F: A.F.map((h, i) => v(h, B.F[i])), up: A.up };
 }
 // phase 0 to 1 is one full rep: there and back, or once around for loops
 export function poseAt(ex, phase) {
@@ -24,7 +24,7 @@ export function poseAt(ex, phase) {
 }
 export function drawing(ex, phase = 0) {
   const o = poseAt(ex, phase), a = o.t * Math.PI / 180, u = [Math.sin(a), -Math.cos(a)];
-  const hip = o.p, sh = [hip[0] + u[0] * TO, hip[1] + u[1] * TO], head = [sh[0] + u[0] * 16, sh[1] + u[1] * 16];
+  const hip = o.p, sh = [hip[0] + u[0] * TO, hip[1] + u[1] * TO], head = [sh[0] + u[0] * 16 + (o.hd || 0), sh[1] + u[1] * 16];
   const wS = ex.front ? 9 : 0, wH = ex.front ? 5 : 0, c = o.c || 0;
   const mid = [(hip[0] + sh[0]) / 2 + u[1] * c, (hip[1] + sh[1]) / 2 - u[0] * c - (c ? 0 : 0)];
   const arm = i => {

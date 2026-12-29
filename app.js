@@ -1,6 +1,8 @@
 import { EX, byId, CODES, FOOD, regionOf, isHot, imperial, lowerBmi, weekStart } from './data.js';
 import * as E from './engine.js';
 import { figure, drawing } from './figure.js';
+import { WORDS } from './words.js';
+import { distance } from './prayer.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)], app = $('#app'), dlg = $('#dlg'), tabs = $('#tabs');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -8,7 +10,7 @@ const KEY = 'himma', LIVE = 'himma-live';
 let mem = {}; const store = { get(k) { try { return localStorage.getItem(k); } catch { return mem[k] ?? null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { mem[k] = v; } }, del(k) { try { localStorage.removeItem(k); } catch { /* memory only */ } delete mem[k]; } };
 let S; try { S = E.clean(JSON.parse(store.get(KEY))); } catch { S = E.fresh(); }
 const save = () => store.set(KEY, JSON.stringify(S));
-const today = () => E.iso(new Date()), day = (d = today()) => S.days[d] ??= { walk: 0, water: 0, fast: false, eat: [] };
+const today = () => E.iso(new Date()), day = (d = today()) => S.days[d] ??= { walk: 0, water: 0, fast: false, desk: 0, eat: [] };
 let tab = 'today', minToday = null, P = null;
 
 const I = {
@@ -21,8 +23,9 @@ const fmt = n => Math.round(n).toLocaleString('en'), mmss = s => `${Math.floor(s
 const LB = 2.20462, wt = (kg, dp = 1) => { const v = S.p?.imperial ? kg * LB : kg; return `${(+v.toFixed(dp)).toLocaleString('en')} ${S.p?.imperial ? 'lb' : 'kg'}`; };
 const load = (e, w) => `${S.p.imperial ? Math.round(w * LB) + ' lb' : +w.toFixed(1) + ' kg'}${e.one ? '' : ' each'}`;
 const dstr = (d, o = { day: 'numeric', month: 'long' }) => E.fromIso(d).toLocaleDateString('en-GB', o);
-const NAME = { strength: 'Strength', cardio: 'Intervals', stretch: 'Stretching', warm: 'Warm-up', rest: 'Rest day' }, DN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const NAME = { strength: 'Strength', cardio: 'Intervals', stretch: 'Stretching', posture: 'Posture', warm: 'Warm-up', rest: 'Rest day' }, DN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 let names; try { names = new Intl.DisplayNames(['en'], { type: 'region' }); } catch { /* codes are shown */ } const cname = c => names?.of(c) || c;
+const hm = d => d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }), dur = m => `${Math.floor(m / 60)} h${m % 60 ? ' ' + m % 60 : ''}`;
 const cur = () => E.trend(S.weights).at(-1)?.avg ?? S.p.kg;
 const toast = t => { const n = $('#toast'); n.textContent = t; n.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => n.classList.remove('on'), 2600); };
 
@@ -33,7 +36,7 @@ function oval(segs, extra = '') {
   return `<svg class="oval" viewBox="10 0 320 160" aria-hidden="true"><path class="lane" d="${OVAL}"/>${segs.map(s => { const len = s.sec / sum * 100, r = `<path class="${s.k}" pathLength="100" stroke-dasharray="${Math.max(.1, len - (segs.length > 1 ? .9 : 0)).toFixed(2)} 100" stroke-dashoffset="${(-at).toFixed(2)}" d="${OVAL}"/>`; at += len; return r; }).join('')}${extra}</svg>`;
 }
 function makeSession(type) {
-  const d = day(), p = { ...S.p }; const short = (d.sleep ?? S.p.sleep) < 6;
+  const d = day(), p = { ...S.p }; const short = (d.sleep ?? (S.p.follow === 'prayer' ? 7 : S.p.sleep)) < 6; // a calculated short night is only a hint, a logged one counts
   return E.session(p, today(), { type, min: minToday || undefined, short, fasting: d.fast, lifts: S.lifts, swap: S.swap });
 }
 
@@ -45,9 +48,10 @@ const f = (l, c, h = '') => `<div class="f" role="group" aria-label="${l}"><p>${
 const val = (r, n) => $(`[name=${n}]:checked`, r)?.value, vals = (r, n) => $$(`[name=${n}]:checked`, r).map(x => x.value), dec = (r, n) => parseFloat($(`[name=${n}]`, r).value.replace(',', '.'));
 const order = p => { const s = weekStart(p.country); return [0, 1, 2, 3, 4, 5, 6].map(i => (i + s) % 7); };
 const FORMS = {
-  place: { t: 'Where do you live?', s: 'Used for food ideas, hot-season advice, your week and your units.', html: p => `<div class="f"><label for="i-c">Country</label><select class="sel" id="i-c" name="country">${CODES.map(c => [c, cname(c)]).sort((a, b) => a[1].localeCompare(b[1])).map(([c, n]) => `<option value="${c}"${c === p.country ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></div>`
+  place: { t: 'Where do you live?', s: 'For prayer times, food ideas, hot-season advice and units.', html: p => `<div class="f"><label for="i-c">Country</label><select class="sel" id="i-c" name="country">${CODES.map(c => [c, cname(c)]).sort((a, b) => a[1].localeCompare(b[1])).map(([c, n]) => `<option value="${c}"${c === p.country ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></div>`
+    + `<div class="f"><label for="i-t">Nearest city</label><select class="sel" id="i-t" name="city">${cityOpts(p.country, p.city?.n)}</select><button type="button" class="link" data-loc>Find my nearest city</button></div>`
     + f('Units', seg('imperial', p.imperial ? 1 : 0, [[0, 'kg and cm'], [1, 'lb and feet']])) + f('Family background', seg('low', p.lowBmi ? 1 : 0, [[1, 'Asian, African, Middle Eastern, Caribbean'], [0, 'Other']]), 'Health risks start at a lower weight for some backgrounds, so this changes your healthy range.'),
-    read(r, p) { p.country = $('[name=country]', r).value; p.imperial = val(r, 'imperial') === '1'; p.lowBmi = val(r, 'low') === '1'; } },
+    read(r, p) { p.country = $('[name=country]', r).value; p.city = E.towns(p.country).find(t => t.n === $('[name=city]', r).value) || null; p.imperial = val(r, 'imperial') === '1'; p.lowBmi = val(r, 'low') === '1'; } },
   body: { t: 'About you', s: 'These set the calories your body uses.', html: p => { const inch = Math.round(p.cm / 2.54); return f('Sex', seg('sex', p.sex, [['m', 'Man'], ['f', 'Woman']]), 'Changes calories and starting weights. The exercises themselves work for both.') + num('age', 'Age', p.fresh ? '' : E.age(p), 'years')
     + (p.imperial ? `<div class="two">${num('ft', 'Height', p.fresh ? '' : Math.floor(inch / 12), 'ft')}${num('inch', '&nbsp;', p.fresh ? '' : inch % 12, 'in', 'aria-label="Inches"')}</div>` : num('cm', 'Height', p.fresh ? '' : p.cm, 'cm')) + num('kg', 'Weight today', p.fresh ? '' : +(p.imperial ? (p.now ?? p.kg) * LB : (p.now ?? p.kg)).toFixed(1), p.imperial ? 'lb' : 'kg'); },
     read(r, p) { const a = dec(r, 'age'), c = p.imperial ? (dec(r, 'ft') * 12 + (dec(r, 'inch') || 0)) * 2.54 : dec(r, 'cm'), k = dec(r, 'kg') / (p.imperial ? LB : 1);
@@ -55,13 +59,21 @@ const FORMS = {
       p.sex = val(r, 'sex'); p.born = new Date().getFullYear() - Math.round(a); p.cm = Math.round(c); p.now = k; if (p.fresh) { p.kg = k; const b = E.bmiBand(p, k); p.goal = b.name === 'over' || b.name === 'obese' ? Math.round(Math.max(b.healthyMax, k * .9)) : Math.round(k); delete p.fresh; } } },
   goal: { t: 'Your goal', s: '', html: p => { const b = E.bmiBand(p, p.now ?? p.kg), u = p.imperial ? LB : 1, w = x => `${Math.round(x * u)} ${p.imperial ? 'lb' : 'kg'}`; return `<p class="soft" style="margin-top:6px">A healthy range for your height is about ${w(b.min)} to ${w(b.healthyMax)}. Losing the first 5 to 10% already improves blood sugar and blood fats.</p>` + num('goal', 'Goal weight', Math.round(p.goal * u), p.imperial ? 'lb' : 'kg') + f('Pace', seg('pace', p.pace, [['easy', 'Gentle'], ['steady', 'Steady'], ['fast', 'Faster']]), 'Steady is easiest to keep. Himma never plans more than 1% of your weight a week.'); },
     read(r, p) { const g = dec(r, 'goal') / (p.imperial ? LB : 1), b = E.bmiBand(p); if (!(g >= b.min - .5)) return 'That goal is below a healthy weight for your height.'; if (g > (p.now ?? p.kg) + .6) return 'Himma plans weight loss. Enter your current weight to stay as you are and get fitter.'; p.goal = Math.round(g * 10) / 10; p.pace = val(r, 'pace'); } },
-  time: { t: 'Your week', s: 'Three to five days works well for most people.', html: p => f('Training days', chips('days', p.days, order(p).map(d => [d, DN[d].slice(0, 3)]))) + f('Minutes each time', chips('min', p.min, [15, 20, 30, 45, 60].map(m => [m, m]), 'radio')) + `<div class="f"><label for="i-at">Usual time</label><div class="num"><input type="time" id="i-at" name="at" value="${p.at}"></div><p class="hint">Before 10:00 you get a longer warm-up, because bodies are stiffer early.</p></div>` + num('sleep', 'Usual sleep', p.sleep, 'hours'),
-    read(r, p) { const d = vals(r, 'days').map(Number), s = dec(r, 'sleep'); if (!d.length) return 'Choose at least one day.'; if (!(s >= 3 && s <= 12)) return 'Check your hours of sleep.'; p.days = d; p.min = +val(r, 'min') || p.min; p.at = $('[name=at]', r).value || p.at; p.sleep = s; } },
+  time: { t: 'Your week', s: 'Three to five days works well for most people.', html: p => f('Training days', chips('days', p.days, order(p).map(d => [d, DN[d].slice(0, 3)]))) + f('Minutes each time', chips('min', p.min, [15, 20, 30, 45, 60].map(m => [m, m]), 'radio')) + f('My day follows', seg('follow', p.follow, [['prayer', 'Fajr and Isha'], ['fixed', 'Fixed hours']]))
+    + `<div data-pr><div class="f"><label for="i-tr">I train</label><select class="sel" id="i-tr" name="train">${Object.entries(E.SLOTS).map(([k, n]) => `<option value="${k}"${k === p.train ? ' selected' : ''}>${n}</option>`).join('')}</select></div></div><div data-ck class="f"><label for="i-at">Training time</label><div class="num"><input type="time" id="i-at" name="at" value="${p.at}"></div></div><div data-pr>${num('bed', 'I sleep after Isha by', p.bed, 'minutes')}<p class="tip" data-now style="margin:18px 0 0" role="status"></p><details><summary><span>My mosque differs</span>${ic('go', 'go')}</summary><div class="two">${num('adjF', 'Fajr', p.adjF, 'min')}${num('adjI', 'Isha', p.adjI, 'min')}</div><p class="hint" style="padding-top:8px">Use a minus sign for earlier.</p></details></div><div data-fx>${num('sleep', 'Usual sleep', p.sleep, 'hours')}</div>`,
+    read(r, p) { const d = vals(r, 'days').map(Number), s = dec(r, 'sleep'); if (!d.length) return 'Choose at least one day.'; if (!(s >= 3 && s <= 12)) return 'Check your hours of sleep.'; const bed = dec(r, 'bed'), af = dec(r, 'adjF') || 0, ai = dec(r, 'adjI') || 0; if (!(bed >= 0 && bed <= 300)) return 'Enter 0 to 300 minutes after Isha.'; if (Math.abs(af) > 30 || Math.abs(ai) > 30) return 'Adjust Fajr and Isha by 30 minutes at most.'; p.follow = val(r, 'follow'); p.train = $('[name=train]', r).value; p.bed = bed; p.adjF = af; p.adjI = ai; p.days = d; p.min = +val(r, 'min') || p.min; p.at = $('[name=at]', r).value || p.at; p.sleep = s; } },
   gear: { t: 'Training', s: '', html: p => f('How active are you now?', seg('level', p.level, [['new', 'Starting again'], ['some', 'Now and then'], ['fit', 'Every week']])) + f('Your days are mostly', seg('job', p.job, [['sit', 'Sitting'], ['feet', 'On my feet'], ['hard', 'Physical work']])) + f('Do you have dumbbells?', seg('bells', p.bells ? 1 : 0, [[1, 'Yes'], [0, 'No']])) + `<div class="two" id="dbs">${num('max', 'Heaviest', +(p.maxBell * (p.imperial ? LB : 1)).toFixed(1), p.imperial ? 'lb' : 'kg')}${num('step', 'Goes up by', +(p.step * (p.imperial ? LB : 1)).toFixed(1), p.imperial ? 'lb' : 'kg')}</div>`.replace('id="dbs"', p.bells ? 'id="dbs"' : 'id="dbs" hidden') + f('Alternate dumbbells and bodyweight', seg('mix', p.mix, [['move', 'Every exercise'], ['day', 'Every other day']])),
     read(r, p) { const u = p.imperial ? LB : 1, m = dec(r, 'max') / u, s = dec(r, 'step') / u; p.bells = val(r, 'bells') === '1'; if (p.bells && !(m >= 1 && m <= 60 && s >= .5 && s <= 5)) return 'Check your dumbbell weights.'; p.level = val(r, 'level'); p.job = val(r, 'job'); p.mix = val(r, 'mix'); if (p.bells) { p.maxBell = m; p.step = s; } } },
   safe: { t: 'Before you start', s: 'Tick what applies. Himma adapts, and stays on your device.', html: p => f('Sore or weak spots', chips('sore', p.sore, [['knee', 'Knees'], ['back', 'Lower back'], ['shoulder', 'Shoulders']])) + f('Health', chips('flags', p.flags, [['heart', 'Heart condition, chest pain or fainting'], ['meds', 'Diabetes or blood pressure medicine'], ['injury', 'Recent injury or surgery'], ['preg', 'Pregnant or breastfeeding'], ['ed', 'Past or present eating disorder']])),
     read(r, p) { p.sore = vals(r, 'sore'); p.flags = vals(r, 'flags'); } },
 };
+const cityOpts = (c, n) => E.towns(c).map((t, i) => [t.n, i]).sort((a, b) => a[0].localeCompare(b[0])).map(([t, i]) => `<option${(n ? t === n : !i) ? ' selected' : ''}>${esc(t)}</option>`).join('');
+function wire(r, p) { // small live behaviours shared by setup and settings
+  const c = $('[name=country]', r); if (c) c.onchange = () => { const v = c.value; $(`[name=imperial][value="${+imperial(v)}"]`, r).checked = true; $(`[name=low][value="${+lowerBmi(v)}"]`, r).checked = true; $('[name=city]', r).innerHTML = cityOpts(v); };
+  const loc = $('[data-loc]', r); if (loc) loc.onclick = () => { if (!navigator.geolocation) return toast('Location is not available here. Choose from the list.'); loc.textContent = 'Looking'; navigator.geolocation.getCurrentPosition(g => { const best = CODES.flatMap(k => E.towns(k).map(t => ({ ...t, k, d: distance(g.coords.latitude, g.coords.longitude, t.lat, t.lon) }))).sort((a, b) => a.d - b.d)[0]; if (best.k !== c.value) { c.value = best.k; c.onchange(); } $('[name=city]', r).value = best.n; loc.textContent = `Found ${best.n}`; }, () => { loc.textContent = 'Not available. Choose from the list.'; }, { timeout: 9000, maximumAge: 36e5 }); };
+  if ($('[name=follow]', r)) { const up = () => { const pr = val(r, 'follow') === 'prayer', t = $('[name=train]', r).value, q = { ...p, follow: pr ? 'prayer' : 'fixed', train: t, min: +val(r, 'min') || p.min, at: $('[name=at]', r).value || p.at, bed: dec(r, 'bed') || 0, adjF: dec(r, 'adjF') || 0, adjI: dec(r, 'adjI') || 0 }; $$('[data-pr]', r).forEach(x => x.hidden = !pr); $$('[data-fx]', r).forEach(x => x.hidden = pr); $('[data-ck]', r).hidden = pr && t !== 'clock';
+    const y = E.rhythm(q, today()), end = +y.train + q.min * 6e4; $('[data-now]', r).innerHTML = pr ? `<b>Today</b>Wake ${hm(y.wake)}, train ${hm(y.train)}, sleep ${hm(y.bed)}.${y.bed - end < 6e4 * 45 && y.bed - end > -108e5 ? ' That leaves little time to wind down before sleep. After Fajr or after Maghrib may suit you better.' : ''}` : ''; $('[data-now]', r).hidden = !pr; }; r.addEventListener('change', up); r.addEventListener('input', up); up(); }
+}
 const STEPS = ['place', 'body', 'goal', 'time', 'gear', 'safe'];
 const head = (t, l = '', r = '') => `<div class="top">${l}<h1 tabindex="-1">${t}</h1>${r}</div>`;
 const show = (h, navOn) => { app.innerHTML = h; tabs.hidden = !navOn; window.scrollTo(0, 0); $('h1', app)?.focus({ preventScroll: true }); };
@@ -76,7 +88,7 @@ function setup(i, p) {
   const k = STEPS[i], F = FORMS[k];
   show(`<form class="setup" novalidate><div class="top"><button type="button" class="ib" id="bk" aria-label="Back" style="margin-left:-12px">${ic('back')}</button><div class="dots" role="img" aria-label="Step ${i + 1} of ${STEPS.length}">${STEPS.map((_, j) => `<i class="${j <= i ? 'on' : ''}"></i>`).join('')}</div></div><h1 tabindex="-1">${F.t}</h1>${F.s ? `<p class="soft" style="margin-top:6px">${F.s}</p>` : ''}<div id="fields">${F.html(p)}</div><p class="err" role="alert"></p><div class="btns"><button class="btn">${i === STEPS.length - 1 ? 'See my plan' : 'Continue'}</button></div></form>`);
   $('#bk').onclick = () => i ? setup(i - 1, p) : welcome();
-  if (k === 'place') $('[name=country]').onchange = e => { const c = e.target.value; $(`[name=imperial][value="${+imperial(c)}"]`).checked = true; $(`[name=low][value="${+lowerBmi(c)}"]`).checked = true; };
+  wire($('form'), p);
   $('form').onsubmit = e => { e.preventDefault(); const er = F.read(e.target, p); if (er) { $('.err').textContent = er; return; } if (i < STEPS.length - 1) return setup(i + 1, p);
     delete p.now; S.p = p; S.weights[today()] = p.kg; save(); navigator.storage?.persist?.().catch(() => {}); ready(); };
 }
@@ -96,36 +108,68 @@ function go(t) { tab = t; if (!S.p) return welcome(); tabs.innerHTML = `<div>${T
 const gear = `<button class="ib" id="set" aria-label="Settings">${ic('gear')}</button>`;
 const stay = fn => { const y = scrollY; fn(); scrollTo(0, y); };
 
+const sleepOf = d => day(d).sleep ?? E.rhythm(S.p, d).night / 60;
+// ---------- daily words ----------
+const wordPool = () => WORDS.filter(w => S.set[{ q: 'quran', h: 'hadith', w: 'said' }[w.k]]);
+function wordFor(d, fasting) { // one a day, taking turns, short enough for the home screen
+  const l = wordPool().filter(w => w.e.length < 125); if (!l.length) return null; const n = E.daysBetween('2026-01-01', d); if (fasting && S.set.quran) return l.find(w => w.s === 'Quran 2:185');
+  const kinds = ['q', 'h', 'w', 'q', 'h'].filter(k => l.some(w => w.k === k)), k = kinds[n % kinds.length], g = l.filter(w => w.k === k); return g[Math.floor(n / 2) % g.length];
+}
+const wordHtml = w => `${w.a ? `<span class="ar ${w.k}" lang="ar" dir="rtl">${w.a}</span>` : ''}<span class="en">${esc(w.e)}</span><small>${esc(w.s)}</small>`;
+function words(w) { const l = wordPool(); open(`<h2 id="dt" class="sr">Daily words</h2><div class="word full">${wordHtml(w)}</div><div class="btns"><button class="btn" id="an">Another one</button>${w.u ? `<a class="btn alt" href="${w.u}" target="_blank" rel="noopener">Read it in full</a>` : ''}<button class="btn plain" data-x>Close</button></div>`); const jump = [11, 7, 1].find(x => l.length % x || x === 1); $('#an').onclick = () => words(l[(l.indexOf(w) + jump) % l.length] || w); }
+
+// ---------- posture ----------
+const POINTS = ['Top of the screen level with your eyes, about an arm’s length away', 'Shoulders relaxed, not lifted', 'Keyboard just below elbow height, mouse close to you', 'Lower back supported by the chair, or a cushion', 'Feet flat, a small gap behind your knees'];
+const SITTING = { pose: [{ p: [74, 106], t: 0, H: [[97, 85], [99, 86]], F: [[104, 138], [106, 138]] }], prop: 'desk' };
+function posture() {
+  const D = day(), pin = [[138, 34], [46, 60], [60, 92], [46, 108], [122, 132]];
+  open(`<h2 id="dt">Posture</h2><p class="soft">The best position is the next one. Change it often, and move a little every hour.</p><svg class="fig" viewBox="30 14 136 132" role="img" aria-label="Sitting at a desk, with five numbered points">${drawing(SITTING)}${pin.map(([x, y], i) => `<g class="pin"><circle cx="${x}" cy="${y}" r="7"/><text x="${x}" y="${y + 3.2}">${i + 1}</text></g>`).join('')}</svg>
+  <ol class="pts">${POINTS.map(x => `<li>${x}</li>`).join('')}</ol><p class="soft small">On a laptop, raise it on a few books and use a separate keyboard and mouse.</p>
+  <div class="btns"><button class="btn" id="po">At my desk, 2 minutes, silent</button><button class="btn alt" id="ph">At home, 4 minutes</button></div>
+  ${f('Remind me while Himma is open', seg('nudge', S.set.nudge, [[0, 'Off'], [30, '30 min'], [45, '45 min'], [60, '1 hour']]), 'Keep it open in a browser tab at work. For your phone, use the calendar.')}<button class="btn alt" id="pc" style="margin-top:12px">Add three breaks a day to my calendar</button><button class="btn plain" data-x>Close</button>`);
+  $('#po').onclick = () => rest2('office'); $('#ph').onclick = () => rest2('home'); $('#pc').onclick = deskIcs; $$('[name=nudge]', dlg).forEach(r => r.onchange = () => { S.set.nudge = +r.value; save(); moved = Date.now(); if (S.set.nudge && window.Notification?.permission === 'default') try { Notification.requestPermission()?.catch?.(() => {}); } catch { /* not allowed here */ } });
+}
+function rest2(place) { if (dlg.open) dlg.close(); play(E.reset(S.p, place, day().desk || 0), 'desk', 0, place === 'office'); }
+let moved = Date.now();
+setInterval(() => { const h = new Date().getHours(); if (!S.p || P || !S.set.nudge || h < 8 || h >= 19 || Date.now() - moved < S.set.nudge * 6e4) return; moved = Date.now(); document.title = 'Time to move'; toast('Time to stand up and move for two minutes'); beep(660, .15);
+  if (window.Notification?.permission === 'granted') { const o = { body: 'Two minutes for your back and shoulders.', icon: 'icon-192.png', tag: 'himma' }; navigator.serviceWorker?.getRegistration().then(r => r ? r.showNotification('Time to move', o) : new Notification('Time to move', o)).catch(() => {}); } }, 20000);
+addEventListener('focus', () => { document.title = 'Himma'; });
+
 function viewToday() {
   const d = today(), D = day(d), type = E.typeOn(S.p, d), done = S.done.filter(x => x.d === d), t = E.target(S.p, cur(), S.adj), eat = D.eat.reduce((s, x) => s + x.k, 0);
-  const kind = type === 'rest' ? 'stretch' : type, s = type === 'rest' ? E.session(S.p, d, { type: 'stretch', min: minToday || 10, lifts: S.lifts }) : makeSession(), sl = D.sleep;
+  const y = E.rhythm(S.p, d), slept = sleepOf(d), w = wordFor(d, D.fast), kind = type === 'rest' ? 'stretch' : type, s = type === 'rest' ? E.session(S.p, d, { type: 'stretch', min: minToday || 10, lifts: S.lifts }) : makeSession(), sl = slept;
   let live = null; try { live = JSON.parse(store.get(LIVE)); if (live?.d !== d || !Array.isArray(live.steps) || live.steps.some(x => x.id && !byId[x.id])) live = null; } catch { /* none */ }
   const notes = []; const ck = E.checkup(S.p, S.weights, S.adj, S.checked, d);
   if (live) notes.push(`<b>You stopped partway</b>Step ${live.i + 1} of ${live.steps.length}. <br><button class="pill" id="cont">Continue</button><button class="pill" id="drop">Forget it</button>`);
   if (ck && ck.kind !== 'on') notes.push(ck.kind === 'slow' ? `<b>Slower than planned</b>You are losing ${wt(Math.max(0, ck.real), 2)} a week. The estimate may be a little high for your body, or some food goes uncounted. <br><button class="pill" data-ck="1">Eat 100 kcal less a day</button><button class="pill" data-ck="0">Keep it</button>` : `<b>Faster than is good for you</b>You are losing ${wt(ck.real, 2)} a week, which can cost muscle. <br><button class="pill" data-ck="1">Eat 150 kcal more a day</button><button class="pill" data-ck="0">Keep it</button>`);
-  if (sl !== undefined && sl < 6 && type !== 'rest') notes.push('<b>Short night</b>Fewer sets and longer pauses today. An early night will help more than extra effort.');
-  if (D.fast && type !== 'rest') notes.push('<b>Fasting today</b>A lighter session. Train just before iftar, or an hour or two after it, so you can drink.');
+  if (S.p.follow === 'prayer' && !S.p.city) notes.push(`<b>Your day now follows Fajr and Isha</b>Choose your city and when you like to train. <br><button class="pill" id="rh">Set it up</button>`);
+  if (sl < 6 && y.pr && D.sleep === undefined) notes.push(`<b>Short nights this season</b>Isha to Fajr leaves you about ${dur(y.night)}. A nap after Dhuhr helps. If you slept badly, add it below and today gets lighter.`);
+  else if (sl < 6 && type !== 'rest') notes.push('<b>Short night</b>Fewer sets and longer pauses today. An early night will help more than extra effort.');
+  if (D.fast && type !== 'rest') notes.push('<b>Fasting today</b>A lighter session. ' + (y.pr ? `Iftar is at ${hm(y.pr.maghrib)}. ` : '') + 'Train just before iftar, or an hour or two after it, so you can drink.');
   if (s.hot && !D.fast && type !== 'rest') notes.push(`<b>Hot season in ${esc(cname(S.p.country))}</b>Train indoors or before the heat, and drink before you feel thirsty. Pauses are a little longer.`);
   if (s.light && type !== 'rest') notes.push('<b>Easier week</b>Fewer sets on purpose. Your body builds up while it recovers.');
   const ps = E.parts(s.steps), sum = {}; ps.forEach(x => sum[x.k] = (sum[x.k] || 0) + x.sec);
   const list = []; s.steps.forEach(x => { if (!x.id) return; const l = list.at(-1), same = list.find(y => y.id === x.id && y.k === x.k); if (same) same.n++; else list.push({ ...x, n: 1 }); });
   const walk = E.walkGoal(S.p), lead = done.length ? `Done today: ${done.reduce((a, x) => a + x.min, 0)} minutes. Rest well.` : type === 'rest' ? 'Rest day. Walk, and stretch if you like.' : `${NAME[kind]} day, week ${E.weekNo(S.p, d) + 1}`;
-  show(`${head(DN[new Date().getDay()], '', gear)}<p class="soft" style="margin-bottom:18px">${lead}</p>${notes.map(n => `<div class="tip">${n}</div>`).join('')}
+  show(`${head(DN[new Date().getDay()], '', gear)}<p class="soft">${lead}</p>${w ? `<button class="word" id="word">${wordHtml(w)}</button>` : '<div style="height:18px"></div>'}${notes.map(n => `<div class="tip">${n}</div>`).join('')}
   <div class="lap">${oval(ps)}<div class="in"><b>${Math.round(s.sec / 60)}</b><span>minutes, about ${fmt(E.energy(S.p, s.steps, cur()))} kcal</span></div></div>
   <div class="key">${Object.entries(sum).map(([k, v]) => `<div class="${k}"><b>${mmss(v)}</b>${NAME[k]}</div>`).join('')}</div>
+  ${y.pr ? `<button class="slots" id="slots" aria-label="Today: wake ${hm(y.wake)}, train ${hm(y.train)}, sleep ${hm(y.bed)}. Change">${(type === 'rest' ? [['Wake', y.wake], ['Sleep', y.bed]] : [['Wake', y.wake], ['Train', y.train], ['Sleep', y.bed]]).sort((a, b) => a[1] - b[1]).map(([n, t]) => `<span>${n}<b>${hm(t)}</b></span>`).join('')}</button>` : ''}
   <button class="btn" id="start">${done.length ? 'Train again' : type === 'rest' ? 'Start stretching' : 'Start'}</button>
   ${f('Time I have today', chips('mt', minToday || (type === 'rest' ? 10 : S.p.min), [...new Set([10, 15, 20, 30, 45, 60, ...(type === 'rest' ? [] : [S.p.min])])].sort((a, b) => a - b).slice(0, 7).map(m => [m, m]), 'radio'))}
-  <h2>The moves</h2><div class="card">${list.map(x => { const e = byId[x.id]; return `<button class="row" data-ex="${x.id}" data-k="${x.k}">${figure(e, e.pose.length > 1 ? .42 : 0, 'mini')}<span class="t"><b>${e.n}</b><em>${x.reps ? `${x.n} × ${x.reps}${e.uni ? ' each side' : ''}` : `${x.n > 1 ? x.n + ' × ' : ''}${x.sec} seconds`}${e.eq === 'd' ? `, ${load(e, x.w)}` : ''}</em></span>${ic('go', 'go')}</button>`; }).join('')}</div>
-  <h2>The rest of the day</h2><div class="card">
-  <button class="row" id="sleep"><span class="t"><b>Sleep last night</b><em>${sl === undefined ? 'Tap to add. It adjusts today’s session.' : sl >= 7 ? 'Good. Sleep protects muscle while you lose fat.' : 'Aim for 7 hours or more.'}</em></span><strong>${sl === undefined ? '' : sl + ' h'}</strong>${ic('go', 'go')}</button>
+  <h2>Through the day</h2><div class="card">
+  <div class="row"><button class="t" id="pos"><b>Posture</b><em>${D.desk ? `${D.desk} of 4 short breaks` : 'How to sit, and four short breaks a day'}</em></button><button class="pill" id="brk">2 min</button></div>
+  <button class="row" id="sleep"><span class="t"><b>Sleep last night</b><em>${D.sleep === undefined ? (y.pr ? 'From Isha and Fajr. Tap if it was different.' : 'Your usual. Tap if it was different.') : sl >= 7 ? 'Good. Sleep protects muscle while you lose fat.' : 'Aim for 7 hours or more.'}</em></span><strong>${D.sleep === undefined ? 'About ' : ''}${dur(Math.round(sl * 60))}</strong>${ic('go', 'go')}</button>
   <div class="row"><span class="t"><b>Brisk walk</b><em>${D.walk || 0} of ${walk} minutes</em></span><button class="pill" id="walk" aria-label="Add 5 minutes of walking">+5 min</button></div>
   <button class="row" id="eat"><span class="t"><b>Calories</b><em>${fmt(eat)} of ${fmt(t.kcal)} eaten</em></span><strong>${t.kcal - eat >= 0 ? `${fmt(t.kcal - eat)} left` : `${fmt(eat - t.kcal)} over`}</strong>${ic('go', 'go')}</button>
-  <label class="row"><span class="t"><b>Fasting today</b><em>Lighter training, meals moved to the evening</em></span><input type="checkbox" id="fast" style="width:24px;height:24px;accent-color:var(--track)"${D.fast ? ' checked' : ''}></label></div>`, true);
+  <label class="row"><span class="t"><b>Fasting today</b><em>Lighter training, meals moved to the evening</em></span><input type="checkbox" id="fast" style="width:24px;height:24px;accent-color:var(--track)"${D.fast ? ' checked' : ''}></label></div>
+  <div class="card" style="margin-top:12px"><details id="mv"${viewToday.open ? ' open' : ''}><summary><span>Today’s moves</span><span class="soft" style="flex:none">${list.length}</span>${ic('go', 'go')}</summary>${list.map(x => { const e = byId[x.id]; return `<button class="row" data-ex="${x.id}" data-k="${x.k}">${figure(e, e.pose.length > 1 ? .42 : 0, 'mini')}<span class="t"><b>${e.n}</b><em>${x.reps ? `${x.n} × ${x.reps}${e.uni ? ' each side' : ''}` : `${x.n > 1 ? x.n + ' × ' : ''}${x.sec} seconds`}${e.eq === 'd' ? `, ${load(e, x.w)}` : ''}</em></span>${ic('go', 'go')}</button>`; }).join('')}</details></div>`, true);
+  $('#pos').onclick = posture; $('#brk').onclick = () => rest2('office'); $('#mv').ontoggle = e => { viewToday.open = e.target.open; }; $('#word')?.addEventListener('click', () => words(w)); $('#slots')?.addEventListener('click', () => edit('time')); $('#rh')?.addEventListener('click', () => edit('place', () => edit('time')));
   $('#start').onclick = () => play(s.steps, s.type); $$('[name=mt]').forEach(r => r.onchange = () => { minToday = +r.value; stay(viewToday); $('#set').onclick = settings; });
   const again = () => { stay(() => go('today')); };
   $$('[data-ex]').forEach(b => b.onclick = () => exercise(b.dataset.ex, b.dataset.k)); $('#eat').onclick = () => go('food');
   $('#walk').onclick = () => { D.walk = (D.walk || 0) + 5; save(); again(); }; $('#fast').onchange = e => { D.fast = e.target.checked; save(); again(); };
-  $('#sleep').onclick = () => sheet('Sleep last night', num('h', 'Hours', D.sleep ?? S.p.sleep, 'hours'), r => { const h = dec(r, 'h'); if (!(h >= 0 && h <= 14)) return 'Enter a number from 0 to 14.'; D.sleep = h; save(); again(); });
+  $('#sleep').onclick = () => sheet('Sleep last night', num('h', 'Hours', D.sleep ?? +(slept).toFixed(1), 'hours'), r => { const h = dec(r, 'h'); if (!(h >= 0 && h <= 14)) return 'Enter a number from 0 to 14.'; D.sleep = h; save(); again(); });
   if (live) { $('#cont').onclick = () => play(live.steps, live.type, live.i); $('#drop').onclick = () => { store.del(LIVE); again(); }; }
   $$('[data-ck]').forEach(b => b.onclick = () => { if (b.dataset.ck === '1') S.adj = Math.max(-400, Math.min(400, ck.adj)); S.checked = d; save(); again(); toast(b.dataset.ck === '1' ? 'Calories updated' : 'Checking again in three weeks'); });
 }
@@ -139,9 +183,10 @@ function viewPlan() {
   const d = today(), ord = order(S.p), t = E.weekTypes(S.p.days), off = (new Date().getDay() - ord[0] + 7) % 7, first = E.addDays(d, -off), wk = E.weekNo(S.p, d), n = S.done.filter(x => x.d >= first && x.type !== 'stretch').length, mins = S.done.filter(x => x.d >= first).reduce((s, x) => s + x.min, 0) + ord.reduce((s, _, i) => s + (S.days[E.addDays(first, i)]?.walk || 0), 0);
   const p = S.p, why = [
     ['Your body', `Sex, age, height and weight set your calories and first dumbbell weights. ${E.age(p) >= 60 ? 'From 60 the plan has no jumping, uses lighter weights with more reps, and holds stretches longer.' : 'Jumping moves only appear when your level and weight make them sensible.'}`],
-    ['Your time', `${p.min} minutes, ${p.days.length} ${p.days.length === 1 ? 'day' : 'days'} a week at ${p.at}. Strength days get a day between them when possible, so muscles recover.`],
-    ['Your country', `${cname(p.country)} sets food ideas, hot-season pauses and advice, the first day of your week and your units.${p.lowBmi ? ' Your background uses the lower healthy-weight range.' : ''}`],
-    ['Your sleep', p.sleep < 7 ? `You sleep about ${p.sleep} hours. Getting to 7 is one of the best things you can do here, because short sleep makes you lose more muscle and less fat.` : 'After a night under 6 hours, the session gets shorter by itself.'],
+    ['Your time', `${p.min} minutes, ${p.days.length} ${p.days.length === 1 ? 'day' : 'days'} a week, ${p.follow === 'prayer' && p.train !== 'clock' ? E.SLOTS[p.train].toLowerCase() : 'at ' + p.at}. Strength days get a day between them when possible, so muscles recover.`],
+    ['Your country', `${cname(p.country)} sets prayer times, food ideas, hot-season pauses and advice, the first day of your week and your units.${p.lowBmi ? ' Your background uses the lower healthy-weight range.' : ''}`],
+    ['Your posture', 'Every warm-up has one posture move, and strength days pair pushing with pulling. Short breaks through the day do the rest.'],
+    ['Your sleep', E.rhythm(p, d).night < 420 ? `You sleep about ${dur(E.rhythm(p, d).night)}. Getting to 7 is one of the best things you can do here, because short sleep makes you lose more muscle and less fat.` : 'When you log a night under 6 hours, the session gets shorter by itself.'],
     ['How it gets harder', 'After each last set, say how many more you could have done. You get more reps first, then more weight. Moves change every four weeks, and every fifth week is easier.'],
   ];
   show(`${head('Week ' + (wk + 1), '', gear)}<p class="soft" style="margin-bottom:20px">${n} of ${p.days.length} sessions done, ${mins} active minutes. The health goal is 150 or more.</p>
@@ -154,9 +199,19 @@ function viewPlan() {
   $('#ics').onclick = ics;
 }
 function download(name, text, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+const stamp = d => d.toISOString().replace(/[-:]|\.\d+/g, ''), local = (d, t) => d.replace(/-/g, '') + 'T' + t.replace(':', '') + '00';
+const event = (id, title, start, min, rule, warn) => ['BEGIN:VEVENT', `UID:himma-${id}-${Date.now()}`, `DTSTAMP:${stamp(new Date())}`, `DTSTART:${start}`, `DURATION:PT${min}M`, ...(rule ? [`RRULE:${rule}`] : []), `SUMMARY:${title}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${title}`, `TRIGGER:-PT${warn}M`, 'END:VALARM', 'END:VEVENT'];
+const calendar = ev => { download('himma.ics', ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Himma//EN', ...ev, 'END:VCALENDAR', ''].join('\r\n'), 'text/calendar'); };
+const BD = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
 function ics() {
-  const p = S.p, BD = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']; let d = today(); while (!p.days.includes(E.fromIso(d).getDay())) d = E.addDays(d, 1); const s = d.replace(/-/g, '') + 'T' + p.at.replace(':', '') + '00';
-  download('himma.ics', ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Himma//EN', 'BEGIN:VEVENT', `UID:himma-${Date.now()}`, `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g, '')}`, `DTSTART:${s}`, `DURATION:PT${p.min}M`, `RRULE:FREQ=WEEKLY;BYDAY=${p.days.map(x => BD[x]).join(',')}`, 'SUMMARY:Himma training', 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Himma training', 'TRIGGER:-PT15M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n'), 'text/calendar'); toast('Open the file to add it to your calendar');
+  const p = S.p; let d = today(); while (!p.days.includes(E.fromIso(d).getDay())) d = E.addDays(d, 1);
+  if (p.follow !== 'prayer' || p.train === 'clock') { calendar(event('t', 'Himma training', local(d, p.at), p.min, `FREQ=WEEKLY;BYDAY=${p.days.map(x => BD[x]).join(',')}`, 15)); return toast('Open the file to add it to your calendar'); }
+  const ev = []; for (let i = 0; i < 90; i++) { const x = E.addDays(d, i); if (p.days.includes(E.fromIso(x).getDay())) ev.push(...event(x, 'Himma training', stamp(E.rhythm(p, x).train), p.min, '', 15)); } // times move daily, so each session is its own event
+  calendar(ev); toast('Open the file to add the next three months');
+}
+function deskIcs() {
+  const thu = /^(SA|QA|KW|BH|OM|YE|IQ|JO|SY|EG|SD|LY|DZ|PS)$/.test(S.p.country), days = thu ? [0, 1, 2, 3, 4] : [1, 2, 3, 4, 5]; let d = today(); while (!days.includes(E.fromIso(d).getDay())) d = E.addDays(d, 1);
+  calendar(['10:30', '14:30', '16:30'].flatMap((t, i) => event('d' + i, 'Stand up and move', local(d, t), 5, `FREQ=WEEKLY;BYDAY=${days.map(x => BD[x]).join(',')}`, 0))); toast('Open the file to add it to your calendar');
 }
 
 function viewFood() {
@@ -204,13 +259,14 @@ function chart(el) { // plan from the first day, with real weigh-ins on top
 function open(h) { dlg.innerHTML = h; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; $('[data-x]', dlg)?.addEventListener('click', () => dlg.close()); }
 dlg.onclick = e => { if (e.target === dlg) { const r = dlg.getBoundingClientRect(); if (e.clientY < r.top || e.clientX < r.left || e.clientX > r.right || e.clientY > r.bottom) dlg.close(); } };
 function sheet(title, html, ok, label = 'Save') { open(`<form novalidate><h2 id="dt">${title}</h2>${html}<p class="err" role="alert"></p><div class="btns"><button class="btn">${label}</button><button type="button" class="btn plain" data-x>Cancel</button></div></form>`); $('input:not([type=radio]):not([type=checkbox])', dlg)?.focus(); $('form', dlg).onsubmit = e => { e.preventDefault(); const er = ok(e.target); if (er) $('.err', dlg).textContent = er; else dlg.close(); }; }
-const LABEL = { place: 'Country and units', body: 'Body', goal: 'Goal and pace', time: 'Days, time and sleep', gear: 'Level and dumbbells', safe: 'Health and sore spots' };
+const LABEL = { place: 'Country, city and units', body: 'Body', goal: 'Goal and pace', time: 'Days, training time and sleep', gear: 'Level and dumbbells', safe: 'Health and sore spots' };
+function edit(k, then) { const F = FORMS[k], p = { ...S.p, now: cur() }, was = p.now; sheet(LABEL[k], F.html(p), r => { const er = F.read(r, p); if (er) return er; if (k === 'body' && Math.abs(p.now - was) > .05) S.weights[today()] = p.now; delete p.now; S.p = p; minToday = null; save(); go(tab); if (then) return void setTimeout(then, 30); const c = k === 'safe' && care(p); if (c?.length) setTimeout(() => open(`<h2 id="dt">Please note</h2>${c.map(x => `<p style="margin-top:12px">${x}</p>`).join('')}<div class="btns"><button class="btn" data-x>I understand</button></div>`), 50); else toast('Plan updated'); }); wire($('form', dlg), p); }
 function settings() {
   open(`<h2 id="dt">Settings</h2><div class="card" style="margin-top:14px">${STEPS.map(k => `<button class="row" data-f="${k}"><span class="t"><b>${LABEL[k]}</b></span>${ic('go', 'go')}</button>`).join('')}</div><h2 style="font-size:18px;margin-top:26px">During training</h2><div class="card">${[['voice', 'Spoken guidance'], ['beep', 'Beeps'], ['buzz', 'Vibration']].map(([k, n]) => `<label class="row"><span class="t"><b>${n}</b></span><input type="checkbox" data-s="${k}" style="width:24px;height:24px;accent-color:var(--track)"${S.set[k] ? ' checked' : ''}></label>`).join('')}</div>
+  <h2 style="font-size:18px;margin-top:26px">Daily words</h2><div class="card">${[['quran', 'Quran'], ['hadith', 'Hadith'], ['said', 'Known sayings']].map(([k, n]) => `<label class="row"><span class="t"><b>${n}</b></span><input type="checkbox" data-s="${k}" style="width:24px;height:24px;accent-color:var(--track)"${S.set[k] ? ' checked' : ''}></label>`).join('')}</div>
   <h2 style="font-size:18px;margin-top:26px">Your data</h2><p class="soft small" style="margin-bottom:10px">Everything stays in this browser. Save a copy now and then, or to move to another device.</p><button class="btn alt" id="ex">Save a backup</button><button class="btn alt" id="im">Open a backup</button><button class="btn plain" id="wipe">Erase everything</button><div class="btns"><button class="btn" data-x>Done</button></div>`);
-  $$('[data-s]', dlg).forEach(c => c.onchange = () => { S.set[c.dataset.s] = c.checked; save(); });
-  $$('[data-f]', dlg).forEach(b => b.onclick = () => { const k = b.dataset.f, F = FORMS[k], p = { ...S.p, now: cur() }, was = p.now; sheet(LABEL[k], F.html(p), r => { const er = F.read(r, p); if (er) return er; if (k === 'body' && Math.abs(p.now - was) > .05) S.weights[today()] = p.now; delete p.now; S.p = p; minToday = null; save(); go(tab); const c = k === 'safe' && care(p); if (c?.length) setTimeout(() => open(`<h2 id="dt">Please note</h2>${c.map(x => `<p style="margin-top:12px">${x}</p>`).join('')}<div class="btns"><button class="btn" data-x>I understand</button></div>`), 50); else toast('Plan updated'); });
-    if (k === 'place') $('[name=country]', dlg).onchange = e => { const c = e.target.value; $(`[name=low][value="${+lowerBmi(c)}"]`, dlg).checked = true; }; });
+  $$('[data-s]', dlg).forEach(c => c.onchange = () => { S.set[c.dataset.s] = c.checked; save(); if (tab === 'today') viewToday.dirty = 1; }); dlg.addEventListener('close', () => { if (viewToday.dirty) { viewToday.dirty = 0; stay(() => go('today')); } }, { once: true });
+  $$('[data-f]', dlg).forEach(b => b.onclick = () => edit(b.dataset.f));
   $('#ex').onclick = () => { download(`himma-${today()}.json`, JSON.stringify(S), 'application/json'); }; $('#im').onclick = () => { dlg.close(); $('#file').click(); };
   $('#wipe').onclick = () => { open('<h2 id="dt">Erase everything?</h2><p>Your plan, weigh-ins and history are removed from this device. This cannot be undone.</p><div class="btns"><button class="btn" id="yes">Erase</button><button class="btn alt" data-x>Keep my data</button></div>'); $('#yes').onclick = () => { S = E.fresh(); store.del(KEY); store.del(LIVE); dlg.close(); welcome(); }; };
 }
@@ -221,19 +277,19 @@ const still = matchMedia('(prefers-reduced-motion: reduce)');
 function anim(svg, e) { if (e.pose.length < 2 || still.matches) return; const t0 = performance.now(); (function loop(t) { if (!svg.isConnected) return; svg.innerHTML = drawing(e, (t - t0) / 1000 / (e.spr || 4)); requestAnimationFrame(loop); })(t0); }
 
 // ---------- player ----------
-let ac; const beep = (hz = 880, s = .12) => { if (!S.set.beep) return; try { ac ??= new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = hz; g.gain.setValueAtTime(.25, ac.currentTime); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + s); o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + s); } catch { /* silent */ } };
-const say = t => { if (!S.set.voice || !window.speechSynthesis) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'en-GB'; u.rate = 1.02; speechSynthesis.speak(u); };
+let ac; const beep = (hz = 880, s = .12) => { if (!S.set.beep || P?.quiet) return; try { ac ??= new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = hz; g.gain.setValueAtTime(.25, ac.currentTime); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + s); o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + s); } catch { /* silent */ } };
+const say = t => { if (!S.set.voice || P?.quiet || !window.speechSynthesis) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'en-GB'; u.rate = 1.02; speechSynthesis.speak(u); };
 const buzz = p => { if (S.set.buzz) navigator.vibrate?.(p); };
 async function awake() { try { P.lock = await navigator.wakeLock?.request('screen'); } catch { /* not supported */ } }
-function play(steps, type, from = 0) {
-  steps = steps.map(x => ({ ...x })); if (steps[0].k !== 'rest') steps.unshift({ k: 'rest', sec: 10, ready: 1 });
-  P = { steps, type, i: from, t: 0, last: performance.now(), on: true, moved: 0, day: today(), feel: {}, all: E.total(steps) }; document.body.classList.add('play'); tabs.hidden = true; awake(); beep(660, .05); step(true); P.raf = requestAnimationFrame(tick);
+function play(steps, type, from = 0, quiet = false) {
+  steps = steps.map(x => ({ ...x })); if (steps[0].k !== 'rest') steps.unshift({ k: 'rest', sec: type === 'desk' ? 5 : 10, ready: 1 });
+  P = { steps, type, quiet, i: from, t: 0, last: performance.now(), on: true, moved: 0, day: today(), feel: {}, all: E.total(steps) }; document.body.classList.add('play'); tabs.hidden = true; awake(); beep(660, .05); step(true); P.raf = requestAnimationFrame(tick);
 }
 const upNext = i => P.steps.slice(i + 1).find(s => s.id);
 function step(talk) {
   const s = P.steps[P.i], work = s.k !== 'rest', x = work ? s : upNext(P.i), e = byId[x.id], prev = P.steps[P.i - 1], ask = !work && prev?.ask, dose = `${x.reps ? `${x.reps} reps${e.uni ? ' each side' : ''}` : `${x.sec} seconds`}`; P.cue = null; P.e = e; P.x = x; P.side = 0;
-  store.set(LIVE, JSON.stringify({ d: P.day, type: P.type, i: P.i, steps: P.steps }));
-  app.innerHTML = `<div class="pl ${work ? 'work' : ''}"><div class="top"><button class="ib" id="quit" aria-label="Stop training">${ic('x')}</button><p>${work ? (s.of > 1 ? `Set ${s.set} of ${s.of}` : NAME[s.part || s.k]) : ask ? `How was the ${byId[prev.id].n.toLowerCase()}?` : s.ready ? 'Get ready' : 'Breathe'}</p><button class="ib" id="snd" aria-label="Sound" aria-pressed="${S.set.voice}">${ic(S.set.voice ? 'on' : 'off')}</button></div>
+  if (P.type !== 'desk') store.set(LIVE, JSON.stringify({ d: P.day, type: P.type, i: P.i, steps: P.steps }));
+  app.innerHTML = `<div class="pl ${work ? 'work' : ''}"><div class="top"><button class="ib" id="quit" aria-label="Stop training">${ic('x')}</button><p>${work ? (s.of > 1 ? `Set ${s.set} of ${s.of}` : NAME[s.part || s.k]) : ask ? `How was the ${byId[prev.id].n.toLowerCase()}?` : s.ready ? 'Get ready' : 'Breathe'}</p><button class="ib" id="snd" aria-label="Sound" aria-pressed="${S.set.voice}"${P.quiet ? ' style="visibility:hidden"' : ''}>${ic(S.set.voice ? 'on' : 'off')}</button></div>
   <div class="allbar"><i></i></div>
   ${ask ? `<div class="feel" style="margin-top:12px" role="group" aria-label="How many more could you have done?">${[['hard', 'None left'], ['good', '1 to 3 more'], ['easy', '4 or more']].map(([k, n]) => `<button data-feel="${k}" aria-pressed="${P.feel[prev.id] === k}">${n}</button>`).join('')}</div>` : ''}
   <div class="stage"><svg class="oval" viewBox="10 0 320 160" preserveAspectRatio="none" aria-hidden="true"><path class="lane" vector-effect="non-scaling-stroke" d="${OVAL}"/><path class="left" vector-effect="non-scaling-stroke" pathLength="100" stroke-dasharray="100 100" d="${OVAL}"/></svg>${figure(e, 0)}</div>
@@ -241,7 +297,7 @@ function step(talk) {
   <p class="count" role="timer"></p><p class="cue" style="margin-inline:auto">${e.tip}</p></div>
   <div class="ctl"><button class="ib" id="pv" aria-label="Back">${ic('prev')}</button><button class="ib pp" id="pp"></button>${work ? `<button class="ib" id="nx" aria-label="Done, next">${ic('next')}</button>` : `<button class="ib" id="nx" aria-label="Skip the pause">${ic('next')}</button>`}</div></div>`;
   P.ui = { root: $('.pl'), fig: $('.fig'), left: $('.left'), count: $('.count'), all: $('.allbar i'), side: $('#side'), pp: $('#pp') }; P.before = P.steps.slice(0, P.i).reduce((a, b) => a + b.sec, 0); btn();
-  $('#pp').onclick = () => { P.on = !P.on; P.last = performance.now(); if (!P.on) window.speechSynthesis?.cancel(); btn(); }; $('#nx').onclick = () => move(1); $('#pv').onclick = () => { if (P.t > 3 || !P.i) { P.t = 0; P.cue = null; P.side = 0; } else move(-1); }; $('#quit').onclick = quit;
+  $('#pp').onclick = () => { P.on = !P.on; P.last = performance.now(); if (!P.on) window.speechSynthesis?.cancel(); btn(); }; $('#nx').onclick = () => move(1); $('#pv').onclick = () => { if (P.t > 3 || !P.i) { P.t = 0; P.cue = null; P.side = 0; } else move(-1); }; $('#quit').onclick = () => { if (P.type === 'desk') { stop(); go('today'); } else quit(); };
   $('#snd').onclick = b => { const v = !S.set.voice; S.set.voice = S.set.beep = v; save(); if (!v) window.speechSynthesis?.cancel(); b.currentTarget.innerHTML = ic(v ? 'on' : 'off'); b.currentTarget.setAttribute('aria-pressed', v); };
   $$('[data-feel]').forEach(b => b.onclick = () => { P.feel[prev.id] = b.dataset.feel; $$('[data-feel]').forEach(q => q.setAttribute('aria-pressed', q === b)); buzz(20); });
   $$('[data-w]').forEach(b => b.onclick = () => { const w = Math.min(S.p.maxBell, Math.max(S.p.step, x.w + b.dataset.w * S.p.step)); P.steps.forEach((q, i) => { if (i > P.i && q.id === x.id) q.w = w; }); S.lifts[x.id] = { ...E.dose(S.p, S.lifts, e), w }; save(); $('.adj b').textContent = load(e, w); });
@@ -272,12 +328,13 @@ function quit() {
   $('#lv').onclick = () => { stop(); dlg.close(); go('today'); }; if ($('#sv')) $('#sv').onclick = () => { dlg.close(); finish(true); };
 }
 function finish(part) {
+  if (P.type === 'desk') { const p = stop(); day(p.day).desk = (day(p.day).desk || 0) + 1; save(); moved = Date.now(); go('today'); return toast('Good. Sit tall, and change position soon.'); }
   const s = P.steps, upto = part ? s.slice(0, P.i) : s, sec = part ? P.before + P.t : P.all; const x = stop(), kcal = E.energy(S.p, upto, cur()), min = Math.max(1, Math.round(sec / 60)); store.del(LIVE);
   const asked = [...new Set(upto.filter(q => q.ask).map(q => q.id))], ups = [];
   asked.forEach(id => { const e = byId[id], a = E.dose(S.p, S.lifts, e), n = E.progress(S.p, S.lifts, e, x.feel[id] || 'good'); S.lifts[id] = n; if (n.w > a.w) ups.push(`${e.n}: ${load(e, n.w)} next time`); });
   S.done.push({ d: x.day, type: x.type, min, kcal }); save(); beep(1318, .5); say('Well done.');
-  const n = S.done.length, segs = E.parts(s.slice(1));
-  show(`<div class="end"><h1 tabindex="-1" style="font-size:38px">${part ? 'That counts.' : 'Lap complete.'}</h1><p class="soft" style="margin-top:6px">${n === 1 ? 'The first session is the hardest one to start.' : `Session number ${n}.`}</p><div class="lap">${oval([{ k: 'strength', sec: 1 }])}<div class="in"><b>${min}</b><span>minutes, about ${fmt(kcal)} kcal</span></div></div>${ups.length ? `<div class="tip"><b>You are getting stronger</b>${ups.map(esc).join('<br>')}</div>` : ''}<p class="soft">Eat some protein in the next meal, and drink.</p><div class="btns" style="margin-top:24px"><button class="btn" id="a">Done</button></div></div>`); $('#a').onclick = () => go('today');
+  const n = S.done.length, fl = wordPool().filter(w => w.e.length < 125), fw = fl[(n * 5) % fl.length];
+  show(`<div class="end"><h1 tabindex="-1" style="font-size:38px">${part ? 'That counts.' : 'Lap complete.'}</h1><p class="soft" style="margin-top:6px">${n === 1 ? 'The first session is the hardest one to start.' : `Session number ${n}.`}</p><div class="lap">${oval([{ k: 'strength', sec: 1 }])}<div class="in"><b>${min}</b><span>minutes, about ${fmt(kcal)} kcal</span></div></div>${ups.length ? `<div class="tip"><b>You are getting stronger</b>${ups.map(esc).join('<br>')}</div>` : ''}${fw ? `<div class="word">${wordHtml(fw)}</div>` : ''}<p class="soft">Eat some protein in the next meal, and drink.</p><div class="btns" style="margin-top:24px"><button class="btn" id="a">Done</button></div></div>`); $('#a').onclick = () => go('today');
 }
 document.addEventListener('keydown', e => { if (!P || dlg.open) return; if (e.code === 'Space' && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('#pp').click(); } if (e.key === 'ArrowRight') move(1); if (e.key === 'ArrowLeft') $('#pv').click(); });
 
