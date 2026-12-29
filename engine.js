@@ -224,7 +224,7 @@ export function meals(p, kcal, protein, fasting) {
 }
 
 // ---------- saved data ----------
-export const fresh = () => ({ v: 1, p: null, weights: {}, waist: {}, days: {}, lifts: {}, swap: {}, done: [], adj: 0, checked: null, set: { voice: true, beep: true, buzz: true, quran: true, hadith: true, said: true, nudge: 0 } });
+export const fresh = () => ({ v: 1, p: null, weights: {}, waist: {}, days: {}, lifts: {}, swap: {}, done: [], adj: 0, checked: null, set: { voice: true, beep: true, buzz: true, quran: true, hadith: true, said: true, nudge: 0, lang: 'en' } });
 export function clean(x) { // never trust a file: keep known fields with sane values
   if (!x || typeof x !== 'object' || x.v !== 1) throw new Error('This is not a Himma backup.');
   const s = fresh(), D = /^\d{4}-\d\d-\d\d$/, num = (v, a, b, d) => Number.isFinite(+v) && v !== null && v !== '' ? clamp(+v, a, b) : d, one = (v, l, d) => l.includes(v) ? v : d, sub = (v, l) => Array.isArray(v) ? l.filter(i => v.includes(i)) : [];
@@ -239,7 +239,7 @@ export function clean(x) { // never trust a file: keep known fields with sane va
   for (const [k, v] of Object.entries(x.lifts || {})) if (Object.hasOwn(byId, k)) s.lifts[k] = { w: num(v?.w, 0, 60, 0), r: num(v?.r, 1, 30, 8) };
   for (const [k, v] of Object.entries(x.swap || {})) if (Object.hasOwn(byId, k) && Object.hasOwn(byId, v)) s.swap[k] = v;
   s.done = (Array.isArray(x.done) ? x.done : []).filter(d => d && D.test(d.d)).slice(-3000).map(d => ({ d: d.d, type: one(d.type, ['strength', 'cardio', 'stretch'], 'strength'), min: num(d.min, 0, 300, 0), kcal: num(d.kcal, 0, 3000, 0) }));
-  s.adj = num(x.adj, -400, 400, 0); s.checked = D.test(x.checked) ? x.checked : null; for (const k of ['voice', 'beep', 'buzz']) s.set[k] = x.set?.[k] !== false; for (const k of ['quran', 'hadith', 'said']) s.set[k] = x.set?.[k] !== false; s.set.nudge = one(x.set?.nudge, [0, 30, 45, 60], 0); return s;
+  s.adj = num(x.adj, -400, 400, 0); s.checked = D.test(x.checked) ? x.checked : null; for (const k of ['voice', 'beep', 'buzz']) s.set[k] = x.set?.[k] !== false; for (const k of ['quran', 'hadith', 'said']) s.set[k] = x.set?.[k] !== false; s.set.lang = one(x.set?.lang, ['en', 'ar'], 'en'); s.set.nudge = one(x.set?.nudge, [0, 30, 45, 60], 0); return s;
 }
 
 export const SOURCES = [

@@ -16,6 +16,8 @@ A daily training plan for losing weight and getting fit again, built around one 
 - **Daily words:** one ayah, hadith or known saying a day, with its source. Each kind can be turned off.
 - **Posture:** how to sit, silent two-minute breaks for the office, four minutes for home, and one posture move in every warm-up. Reminders work while the page is open, or through your calendar.
 
+- **English and Arabic:** switch on the first screen or in Settings. Arabic mirrors the layout, speaks to men and women correctly, and accepts Arabic digits.
+
 ## Safety limits
 Never below 1,200 kcal (women) or 1,500 kcal (men), never more than 1% of body weight a week, no calorie cut in pregnancy, breastfeeding, a history of eating disorder, or when underweight. Adults only. General guidance, not medical care.
 
@@ -37,6 +39,6 @@ Design choices without a single source behind them: set and pause lengths, start
 Quran text: Uthmani, compared between two published copies; meaning by Saheeh International. Some entries are part of a longer ayah. Hadith: Bukhari, Muslim and Tirmidhi, Arabic and English cut by script from [hadith-api](https://github.com/fawazahmed0/hadith-api). The English of Al-Mutanabbi is our own.
 
 ## Files
-`engine.js` all the reasoning · `data.js` exercises, countries, food · `figure.js` the figures · `prayer.js` prayer times · `cities.js` towns (GeoNames, CC BY 4.0) · `words.js` daily words · `app.js` screens and player · `sw.js` offline use. Bump the version in `sw.js` when files are added.
+`engine.js` all the reasoning · `data.js` exercises, countries, food · `figure.js` the figures · `prayer.js` prayer times · `cities.js` towns (GeoNames, CC BY 4.0) · `words.js` daily words · `lang.js` and `ar.js` Arabic · `app.js` screens and player · `sw.js` offline use. Bump the version in `sw.js` when files are added.
 
 Tests: `node --test "tests/*.test.mjs"`. Fonts: Lexend, Readex Pro and Amiri Quran (SIL Open Font License).
