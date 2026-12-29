@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!-- Nothing leaves the device: no outside address is allowed. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="A daily training plan built around you, with a guided timer, calories and an honest forecast.">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#F7F2F1" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#1C0F0D" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Himma">
+<title>Himma</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preload" href="lexend.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main id="app"></main>
+<nav id="tabs" aria-label="Sections" hidden></nav>
+<dialog id="dlg" aria-labelledby="dt"></dialog>
+<input type="file" id="file" accept=".json,application/json" aria-label="Backup file" hidden>
+<div id="toast" role="status"></div>
+<noscript>Himma needs JavaScript.</noscript>
+<script type="module" src="app.js"></script>
+</body>
+</html>

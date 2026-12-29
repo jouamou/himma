@@ -1,0 +1,33 @@
+# Himma · همّة
+
+A daily training plan for losing weight and getting fit again, built around one person: sex, age, height, weight, goal, country, sleep, days and minutes. Same spirit as [Hsab](https://github.com/jouamou/hsab) and [Irtaqi](https://github.com/jouamou/irtaqi): no build step, no account, no ads, works offline.
+
+**No personal data lives in this repository.** Everything you enter stays in your browser. Never commit a backup file here.
+
+## What it does
+- **Guided session:** warm-up, strength, short intervals, stretching. Dumbbell and bodyweight moves alternate, every exercise or every other day.
+- **Timer and counter:** counts reps and pauses hands-free, with a moving figure, voice, beeps and vibration. Red screen means work, pale screen means rest. The screen stays on.
+- **Gets harder by itself:** after the last set you say how many more you could have done. First more reps, then more weight. Moves change every four weeks and every fifth week is easier.
+- **Adapts each day:** time available, a short night, fasting, hot season.
+- **Calories and forecast:** a daily target with protein, and a curve that bends as the body gets lighter. After three weeks of weigh-ins it offers a correction.
+- **Meal ideas** from the region you live in. Calories shown are the budget for the meal, not a measurement of the dish.
+
+## Safety limits
+Never below 1,200 kcal (women) or 1,500 kcal (men), never more than 1% of body weight a week, no calorie cut in pregnancy, breastfeeding, a history of eating disorder, or when underweight. Adults only. General guidance, not medical care.
+
+## How the numbers are made
+| Part | Method |
+| --- | --- |
+| Energy at rest | [Mifflin-St Jeor](https://pubmed.ncbi.nlm.nih.gov/23631843/), times 1.4, 1.55 or 1.7 for the kind of day |
+| Exercise energy | [2024 Compendium](https://pacompendium.com/conditioning-exercise), only what exercise adds, cautious values |
+| Forecast | Day by day; burns 22 kcal less for each kg lost ([Hall](https://pmc.ncbi.nlm.nih.gov/articles/PMC3880593)), 7,700 kcal per kg |
+| Protein | [1.6 g per kg](https://pmc.ncbi.nlm.nih.gov/articles/PMC5867436/), counted on an adjusted weight |
+| Weekly movement | [WHO 2020](https://www.ncbi.nlm.nih.gov/books/NBK566048/) |
+| Healthy range | [NICE NG246](https://www.nice.org.uk/guidance/NG246/chapter/Identifying-and-assessing-overweight-obesity-and-central-adiposity) |
+
+Design choices without a single source behind them: set and pause lengths, starting dumbbell weights, the day-type multipliers, the two-thirds line, and which months count as hot in each country.
+
+## Files
+`engine.js` all the reasoning · `data.js` exercises, countries, food · `figure.js` the figures · `app.js` screens and player · `sw.js` offline use. Bump the version in `sw.js` when files are added.
+
+Tests: `node --test "tests/*.test.mjs"`. Font: Lexend (SIL Open Font License).
