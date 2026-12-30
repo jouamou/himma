@@ -229,6 +229,15 @@ export function balance(p, kg, d, done = []) {
   const live = bmr(p, kg) * PAL[p.job], walk = net(MET.walk, kg, d?.walk || 0), train = done.reduce((s, x) => s + x.kcal, 0), eaten = (d?.eat || []).reduce((s, x) => s + x.k, 0);
   return { live, walk, train, out: Math.round(live + walk + train), eaten, protein: (d?.eat || []).reduce((s, x) => s + (x.p || 0), 0), gap: Math.round(live + walk + train) - eaten };
 }
+// ---------- points: for what you do, never for what you weigh or how little you eat, and nothing is ever taken away ----------
+export const POINTS = { train: 30, stretch: 15, back: 15, walk: 10, food: 10, weigh: 5, desk: 2 };
+export function points(s) {
+  const p = s.p, eat = !p.flags.includes('ed'), goal = walkGoal(p); let n = 0, last = null; const per = {};
+  for (const x of [...s.done].sort((a, b) => a.d < b.d ? -1 : 1)) { per[x.d] = (per[x.d] || 0) + 1; if (per[x.d] > 2) continue; n += x.type === 'stretch' ? POINTS.stretch : POINTS.train; if (last && daysBetween(last, x.d) >= 5) n += POINTS.back; last = x.d; }
+  for (const d of Object.values(s.days)) { if ((d.walk || 0) >= goal) n += POINTS.walk; if (eat && (d.eat || []).reduce((a, x) => a + x.k, 0) >= 800) n += POINTS.food; n += Math.min(4, d.desk || 0) * POINTS.desk; }
+  return n + (eat ? Object.keys(s.weights).length * POINTS.weigh : 0);
+}
+export const away = (s, today) => { const l = s.done.reduce((a, x) => x.d > a ? x.d : a, ''); return l ? daysBetween(l, today) : 0; };
 // Working sets for each muscle over the planned week. A pull also trains the arms, a press the shoulders, each as half a set.
 export const MUSCLES = ['legs', 'hips', 'chest', 'back', 'arms', 'core'];
 const WORKS = { squat: { legs: 1, hips: .5 }, hinge: { hips: 1 }, push: { chest: 1, arms: .5 }, pull: { back: 1, arms: .5 }, arms: { arms: 1 }, core: { core: 1 } };
@@ -255,7 +264,7 @@ export function meals(p, kcal, protein, fasting) {
 }
 
 // ---------- saved data ----------
-export const fresh = () => ({ v: 1, p: null, weights: {}, waist: {}, days: {}, foods: {}, lifts: {}, swap: {}, done: [], adj: 0, checked: null, set: { voice: true, beep: true, buzz: true, quran: true, hadith: true, said: true, nudge: 0, lang: 'en', radio: null, tune: true, fun: true, noshape: false } });
+export const fresh = () => ({ v: 1, p: null, weights: {}, waist: {}, days: {}, foods: {}, lifts: {}, swap: {}, done: [], lv: null, adj: 0, checked: null, set: { voice: true, beep: true, buzz: true, quran: true, hadith: true, said: true, nudge: 0, lang: 'en', radio: null, tune: true, fun: true, noshape: false } });
 export function clean(x) { // never trust a file: keep known fields with sane values
   if (!x || typeof x !== 'object' || x.v !== 1) throw new Error('This is not a Himma backup.');
   const s = fresh(), D = /^\d{4}-\d\d-\d\d$/, num = (v, a, b, d) => Number.isFinite(+v) && v !== null && v !== '' ? clamp(+v, a, b) : d, one = (v, l, d) => l.includes(v) ? v : d, sub = (v, l) => Array.isArray(v) ? l.filter(i => v.includes(i)) : [];
@@ -271,7 +280,7 @@ export function clean(x) { // never trust a file: keep known fields with sane va
   for (const [k, v] of Object.entries(x.swap || {})) if (Object.hasOwn(byId, k) && Object.hasOwn(byId, v)) s.swap[k] = v;
   for (const [k, v] of Object.entries(x.foods || {}).slice(-200)) if (k !== '__proto__') s.foods[k.slice(0, 60)] = num(v, 0, 5000, 0);
   s.done = (Array.isArray(x.done) ? x.done : []).filter(d => d && D.test(d.d)).slice(-3000).map(d => ({ d: d.d, type: one(d.type, ['strength', 'cardio', 'stretch'], 'strength'), min: num(d.min, 0, 300, 0), kcal: num(d.kcal, 0, 3000, 0) }));
-  s.adj = num(x.adj, -400, 400, 0); s.checked = D.test(x.checked) ? x.checked : null; for (const k of ['voice', 'beep', 'buzz']) s.set[k] = x.set?.[k] !== false; for (const k of ['quran', 'hadith', 'said']) s.set[k] = x.set?.[k] !== false; s.set.lang = one(x.set?.lang, ['en', 'ar'], 'en'); { const q = x.set?.radio; if (q && /^https:\/\//.test(q.u) && q.u.length < 500) s.set.radio = { n: String(q.n ?? '').slice(0, 60), u: q.u }; } s.set.noshape = x.set?.noshape === true; s.set.fun = x.set?.fun !== false; s.set.tune = x.set?.tune !== false; s.set.nudge = one(x.set?.nudge, [0, 30, 45, 60], 0); return s;
+  s.lv = num(x.lv, 1, 999, null); s.adj = num(x.adj, -400, 400, 0); s.checked = D.test(x.checked) ? x.checked : null; for (const k of ['voice', 'beep', 'buzz']) s.set[k] = x.set?.[k] !== false; for (const k of ['quran', 'hadith', 'said']) s.set[k] = x.set?.[k] !== false; s.set.lang = one(x.set?.lang, ['en', 'ar'], 'en'); { const q = x.set?.radio; if (q && /^https:\/\//.test(q.u) && q.u.length < 500) s.set.radio = { n: String(q.n ?? '').slice(0, 60), u: q.u }; } s.set.noshape = x.set?.noshape === true; s.set.fun = x.set?.fun !== false; s.set.tune = x.set?.tune !== false; s.set.nudge = one(x.set?.nudge, [0, 30, 45, 60], 0); return s;
 }
 
 export const SOURCES = [
@@ -285,6 +294,9 @@ export const SOURCES = [
   ['Belly fat', 'In 13 studies with 1,158 people, training one area did not burn the fat on it. The belly shrinks when the whole body loses fat, so the plan trains all of you.', 'https://doi.org/10.5114/HM.2022.110373'],
   ['Building muscle', 'Researchers suggest eating 5 to 20% above what you burn and gaining 0.25 to 0.5% of your weight a week. In their small trial, gaining faster mostly added fat.', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC10620361/'],
   ['Calories in food', 'Values come from the US Department of Agriculture. Dishes such as tagine are worked out from a typical home recipe, so treat them as estimates.', 'https://fdc.nal.usda.gov/'],
+  ['Points and levels', 'In 16 trials with 2,407 people, turning activity into a game helped people move more. Much of the effect faded once the game stopped, so points here only reward habits you can keep.', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC8767479/'],
+  ['Coming back after a break', 'A study of 61,293 gym members compared 54 ideas. The best one gave a small reward for returning after a missed workout. That is why coming back earns extra points, and missing a day costs none.', 'https://www.hks.harvard.edu/publications/megastudies-improve-impact-applied-behavioural-science'],
+  ['Writing it down', 'In 138 studies with 19,951 people, checking progress helped people reach their goals, and more so when they recorded it.', 'https://eprints.whiterose.ac.uk/id/eprint/91437/'],
   ['Protein', 'Muscle gains level off at about 1.6 g per kg a day (49 studies, 1,863 people).', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC5867436/'],
   ['Sleep', 'On the same diet, short sleep cut the share of weight lost as fat by 55%. A small study of 10 people, so treat it as a strong hint.', 'https://pubmed.ncbi.nlm.nih.gov/20921542/'],
   ['Prayer times', 'Worked out on your device from the sun, with the angles used in your country. In Morocco they match the printed Fajr and Isha. Your mosque may differ by a few minutes, which you can adjust.', 'https://praytimes.org/docs/methods'],
