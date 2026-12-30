@@ -2,6 +2,7 @@
 import { EX, byId, isHot } from './data.js';
 import { prayers } from './prayer.js';
 import { CITIES } from './cities.js';
+import { food } from './foodlog.js';
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), round = (x, s) => Math.round(x / s) * s;
 export const DAY = 864e5;
 export const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -11,7 +12,7 @@ export const daysBetween = (a, b) => Math.round((fromIso(b) - fromIso(a)) / DAY)
 
 export const DEFAULTS = {
   sex: 'm', born: 1985, cm: 175, kg: 85, goal: 78, pace: 'steady', country: 'MA', lowBmi: true, imperial: false, sleep: 7,
-  days: [1, 3, 5], min: 30, at: '18:00', follow: 'prayer', train: 'maghrib', bed: 60, adjF: 0, adjI: 0, city: null, bells: true, step: 2, maxBell: 12, mix: 'move', level: 'new', job: 'sit', sore: [], flags: [], start: '2026-01-01',
+  days: [1, 3, 5], min: 30, at: '18:00', follow: 'prayer', train: 'maghrib', bed: 60, adjF: 0, adjI: 0, city: null, bells: true, step: 2, maxBell: 12, mix: 'move', level: 'new', job: 'sit', sore: [], flags: [], start: '2026-01-01', shape: null, aim: 'lose', since: null,
 };
 export const age = (p, today = iso(new Date())) => +today.slice(0, 4) - p.born;
 
@@ -43,8 +44,17 @@ export const MET = { posture: 2.3, warm: 2.8, strength: 3.5, cardio: 5, stretch:
 export const net = (met, kg, min) => (met - 1) * kg * min / 60;
 
 // noDeficit: calorie cutting is not appropriate without a professional
+const noAim = (p, today) => p.flags.includes('preg') || p.flags.includes('ed') || age(p, today) < 18;
+export const SHAPES = ['slim', 'athletic', 'belly', 'heavy'], AIMS = ['lose', 'build', 'keep'];
+/* What fits a body: the shape says where to go, the healthy range says how far. Returns the aim and a goal weight. */
+export function advise(p, kg, shape = p.shape, aim) {
+  const b = bmiBand(p, kg), over = b.name === 'over' || b.name === 'obese', low = 20 * (p.cm / 100) ** 2;
+  aim ??= b.name === 'under' ? 'build' : shape === 'slim' ? (over ? 'lose' : 'build') : shape === 'belly' ? (kg * .96 > low ? 'lose' : 'keep') : shape === 'athletic' ? (b.name === 'obese' ? 'lose' : 'keep') : over ? 'lose' : 'keep';
+  const goal = aim === 'lose' ? Math.max(low, Math.min(kg * .95, over ? Math.max(b.healthyMax, kg * .9) : kg)) : aim === 'build' ? kg * 1.05 : kg;
+  return { aim, goal: Math.round(goal) };
+}
 export const noDeficit = (p, today) => p.flags.includes('preg') || p.flags.includes('ed') || age(p, today) < 18 || bmi(p.kg, p.cm) < 18.5;
-export function walkGoal(p) { // tops training up to the WHO range of 150 to 300 minutes a week
+export function walkGoal(p) { if (p.aim === 'build') return 10; // tops training up to the WHO range of 150 to 300 minutes a week
   const left = (p.level === 'new' ? 180 : 225) - p.days.length * p.min;
   return clamp(round(left / 7, 5), 10, 35);
 }
@@ -56,13 +66,14 @@ export function burn(p, kg, today) {
 export function target(p, kg = p.kg, adj = 0, today) {
   const out = burn(p, kg, today), old = age(p, today) >= 65, floor = p.sex === 'm' ? 1500 : 1200;
   const [share, cap] = { easy: [.12, 350], steady: [.2, 550], fast: [.25, 750] }[old && p.pace !== 'easy' ? 'easy' : p.pace];
-  const losing = !noDeficit(p, today) && kg > p.goal + .05;
+  const losing = p.aim === 'lose' && !noDeficit(p, today) && kg > p.goal + .05, gaining = p.aim === 'build' && !noAim(p, today) && kg < p.goal - .05;
   const cut = losing ? Math.min(out.all * share, cap, kg * .01 * 7700 / 7) : 0; // never faster than 1% of body weight a week
-  const kcal = losing ? Math.max(floor, round(out.all - cut - adj, 10)) : round(out.all, 10);
+  const plus = gaining ? Math.min(out.all * { easy: .05, steady: .1, fast: .15 }[p.pace], kg * .005 * 7700 / 7) : 0; // a small surplus: 0.25 to 0.5% of body weight a week at most
+  const kcal = losing ? Math.max(floor, round(out.all - cut - adj, 10)) : round(out.all + plus - (gaining ? adj : 0), 10);
   // Protein: 1.6 g/kg, counted on a weight adjusted for extra fat so it stays realistic
   const lean = 25 * (p.cm / 100) ** 2, ref = kg > lean ? lean + (kg - lean) * .25 : kg;
   const protein = round(Math.min(ref * 1.6, kcal * .35 / 4), 5), fat = round(kcal * .3 / 9, 5);
-  return { ...out, kcal, cut: Math.max(0, out.all - kcal), floor, floored: losing && kcal === floor, losing, protein, fat, carbs: round((kcal - protein * 4 - fat * 9) / 4, 5) };
+  return { ...out, kcal, cut: losing ? Math.max(0, out.all - kcal) : 0, plus: gaining ? Math.max(0, kcal - out.all) : 0, floor, floored: losing && kcal === floor, losing, gaining, protein, fat, carbs: round((kcal - protein * 4 - fat * 9) / 4, 5) };
 }
 /* Day-by-day projection. The body burns less as it shrinks: about 22 kcal a day for each kg lost
    (Hall, 10 kcal per pound), so the curve flattens, unlike the old "7700 kcal per kg" straight line.
@@ -73,7 +84,8 @@ export function project(p, { kg = p.kg, weeks = 52, share = 1, adj = 0, from = i
   for (let d = 1; d <= weeks * 7; d++) {
     if (d % 14 === 1) t = target(p, w, adj, from);
     if (t.losing && reach === null) { const out = first - 22 * (kg - w), eat = t.all - t.cut * share; w -= Math.max(0, out - eat) / 7700; }
-    if (reach === null && w <= p.goal + .05) { reach = d; w = Math.min(w, p.goal); }
+    if (t.gaining && reach === null) { const out = first + 22 * (w - kg); w += Math.max(0, t.all + t.plus * share - out) / 7700; if (w >= p.goal - .05) { reach = d; w = p.goal; } }
+    if (p.aim === 'lose' && reach === null && w <= p.goal + .05) { reach = d; w = Math.min(w, p.goal); }
     if (d % 7 === 0) pts.push({ w: d / 7, kg: w });
   }
   return { pts, reach };
@@ -88,11 +100,13 @@ export function trend(weights) {
 }
 // After three weeks of weigh-ins, compare real loss with planned loss and offer a small correction
 export function checkup(p, weights, adj, last, today) {
-  const t = trend(weights), from = last || p.start, use = t.filter(x => x.d >= from);
-  if (use.length < 6 || daysBetween(use[0].d, today) < 21 || noDeficit(p, today)) return null;
+  const t = trend(weights), from = last || p.since || p.start, use = t.filter(x => x.d >= from);
+  if (use.length < 6 || daysBetween(use[0].d, today) < 21 || (p.aim === 'build' ? noAim : noDeficit)(p, today)) return null;
   const a = use.slice(0, 3).reduce((s, x) => s + x.kg, 0) / 3, z = use.slice(-3).reduce((s, x) => s + x.kg, 0) / 3;
   const weeks = daysBetween(use[1].d, use.at(-2).d) / 7; if (weeks < 2) return null;
-  const real = (a - z) / weeks, now = target(p, z, adj, today); if (!now.losing) return null;
+  const real = (a - z) / weeks, now = target(p, z, adj, today);
+  if (now.gaining) { const up = -real, plan = now.plus * 7 / 7700; return up < plan * .4 ? { kind: 'small', real: up, plan, adj: adj - 100 } : up > z * .006 ? { kind: 'big', real: up, plan, adj: adj + 100 } : { kind: 'on', real: up, plan, adj }; }
+  if (!now.losing) return null;
   const plan = now.cut * 7 / 7700;
   if (real < plan * .5 && !now.floored) return { kind: 'slow', real, plan, adj: adj + 100 };
   if (real > z * .012) return { kind: 'quick', real, plan, adj: adj - 150 };
@@ -130,7 +144,7 @@ function choose(p, day, pat, eq, turn, used, off) {
   }
   return null;
 }
-const PLAN = { A: [['squat', 'd'], ['push', 'b'], ['pull', 'd'], ['hinge', 'b'], ['push', 'd'], ['core', 'b']], B: [['hinge', 'd'], ['squat', 'b'], ['push', 'd'], ['pull', 'b'], ['arms', 'd'], ['core', 'b']] };
+const PLAN = { A: [['squat', 'd'], ['push', 'b'], ['pull', 'd'], ['hinge', 'b'], ['pull', 'd'], ['core', 'b']], B: [['hinge', 'd'], ['squat', 'b'], ['push', 'd'], ['pull', 'b'], ['arms', 'd'], ['core', 'b']] };
 const WARM = [['wmarch', 'circles', 'hinge', 'wsquat', 'swingleg', 'cat'], ['wmarch', 'circles', 'cat', 'wsquat', 'calf', 'hinge']];
 
 export function startLoad(p, e) {
@@ -175,21 +189,23 @@ export function session(p, day, opt = {}) {
   };
 
   if (type === 'strength') {
-    const fin = T >= 25 * 60 && !opt.short && !opt.fasting ? main * .2 : 0; let budget = main - fin;
+    const build = p.aim === 'build', fin = !build && T >= 25 * 60 && !opt.short && !opt.fasting ? main * .2 : 0; let budget = main - fin;
     const slots = PLAN[letter].map(([pt, eq], i) => [pt, p.mix === 'day' ? (letter === 'A' ? 'd' : 'b') : eq]);
     const cost = e => (e.hold ? 30 * (e.uni ? 2 : 1) : secOf(e, dose(p, lifts, e).r));
-    const r1 = c.lvl === 1 ? 35 : 25, r2 = (c.lvl === 1 ? 60 : 50) + (hot || opt.fasting ? 15 : 0);
+    const r1 = c.lvl === 1 ? 35 : 25, r2 = (c.lvl === 1 ? 60 : 50) + (build && T > 1500 ? 35 : 0) + (hot || opt.fasting ? 15 : 0);
     // choose pairs, then as many rounds as time allows; two or three rounds per pair
     let pairs = []; for (let i = 0; i < 6; i += 2) pairs.push([0, 1].map(j => sw(choose(p, day, slots[i + j][0], slots[i + j][1], block, used, off))).filter(Boolean));
-    pairs = pairs.filter(x => x.length); const pc = pr => pr.reduce((s, e) => s + cost(e), 0) + r1 * (pr.length - 1) + r2, max = gentle ? 2 : 4;
-    let n = pairs.length; while (n > 1 && pairs.slice(0, n).reduce((s, x) => s + pc(x), 0) * (gentle ? 1.5 : 2) > budget * 1.05) n--;
+    pairs = pairs.filter(x => x.length); const pc = pr => pr.reduce((s, e) => s + cost(e), 0) + r1 * (pr.length - 1) + r2, max = gentle ? 2 : build ? 6 : 4;
+    let n = pairs.length; while (n > 2 && pairs.slice(0, n).reduce((s, x) => s + pc(x), 0) * (gentle ? 1.5 : 2) > budget * 1.05) n--;
+    const abs = n < 3 && T >= 780 ? pairs.slice(n).flat().find(e => e.pat === 'core') || sw(choose(p, day, 'core', 'b', block, used, off)) : null; if (abs) budget -= cost(abs) + r1; // legs, hips, push, pull and core even on a short day
     pairs = pairs.slice(0, n); const R = pairs.map(() => 1); let spent = pairs.reduce((s, x) => s + pc(x), 0);
     for (let go = true; go;) { go = false; for (let i = 0; i < n; i++) if (R[i] < max && R[i] <= Math.min(...R) && spent + pc(pairs[i]) <= budget * 1.05) { R[i]++; spent += pc(pairs[i]); go = true; } }
     pairs.forEach((pr, i) => { for (let s = 1; s <= R[i]; s++) pr.forEach((e, j) => {
       const d = dose(p, lifts, e); add(e, e.hold ? { sec: cost(e), part: 'strength', set: s, of: R[i], w: d.w } : { sec: cost(e), reps: d.r, w: d.w, part: 'strength', set: s, of: R[i], ask: s === R[i] });
       rest(j < pr.length - 1 ? r1 : r2, j === pr.length - 1);
     }); });
-    main -= spent; if (main > (gentle ? 420 : 100)) intervals(main, main > 330 ? 4 : 2);
+    if (abs) { const d = dose(p, lifts, abs), t = cost(abs); add(abs, { sec: t, ...(abs.hold ? {} : { reps: d.r }), w: d.w, part: 'strength', set: 1, of: 1 }); rest(r1); main -= t + r1; }
+    main -= spent; if (!build && main > (gentle ? 420 : 100)) intervals(main, main > 330 ? 4 : 2);
   } else if (type === 'cardio') {
     const core = main > 600 ? 180 : 0; intervals(main - core, main > 700 ? 6 : 4); if (core) { rest(20); intervals(core - 20, 2, 'core'); }
   }
@@ -207,6 +223,21 @@ export function session(p, day, opt = {}) {
 export function energy(p, steps, kg = p.kg) {
   return Math.round(steps.reduce((s, x, i) => { const m = x.k === 'rest' ? (steps[i - 1]?.part === 'cardio' ? MET.cardio : MET.strength) : x.k === 'work' ? (x.part === 'cardio' ? MET.cardio : MET.strength) : MET[x.k]; return s + net(m, kg, x.sec / 60); }, 0));
 }
+// ---------- today's balance ----------
+/* Out: a whole day of living, plus the walk and training really done. In: what was logged. gap > 0 is a deficit. */
+export function balance(p, kg, d, done = []) {
+  const live = bmr(p, kg) * PAL[p.job], walk = net(MET.walk, kg, d?.walk || 0), train = done.reduce((s, x) => s + x.kcal, 0), eaten = (d?.eat || []).reduce((s, x) => s + x.k, 0);
+  return { live, walk, train, out: Math.round(live + walk + train), eaten, protein: (d?.eat || []).reduce((s, x) => s + (x.p || 0), 0), gap: Math.round(live + walk + train) - eaten };
+}
+// Working sets for each muscle over the planned week. A pull also trains the arms, a press the shoulders, each as half a set.
+export const MUSCLES = ['legs', 'hips', 'chest', 'back', 'arms', 'core'];
+const WORKS = { squat: { legs: 1, hips: .5 }, hinge: { hips: 1 }, push: { chest: 1, arms: .5 }, pull: { back: 1, arms: .5 }, arms: { arms: 1 }, core: { core: 1 } };
+export function weekSets(p, day, opt = {}) {
+  const o = Object.fromEntries(MUSCLES.map(m => [m, 0])), g = fromIso(day).getDay(), sun = addDays(day, -g);
+  for (const d of p.days) { const x = addDays(sun, d); if (typeOn(p, x) !== 'strength') continue; session(p, x, opt).steps.forEach(s => { if (s.k === 'work' && s.part === 'strength') for (const [m, n] of Object.entries(WORKS[byId[s.id].pat] || {})) o[m] += n; }); }
+  return o;
+}
+
 // what the coloured lap on the home screen shows
 export function parts(steps) {
   const o = []; steps.forEach((s, i) => { const k = s.k === 'work' ? s.part : s.k === 'rest' ? (o.at(-1)?.k ?? 'strength') : s.k; if (o.at(-1)?.k === k) { o.at(-1).sec += s.sec; o.at(-1).n++; } else o.push({ k, sec: s.sec, from: i, n: 1 }); }); return o;
@@ -224,7 +255,7 @@ export function meals(p, kcal, protein, fasting) {
 }
 
 // ---------- saved data ----------
-export const fresh = () => ({ v: 1, p: null, weights: {}, waist: {}, days: {}, lifts: {}, swap: {}, done: [], adj: 0, checked: null, set: { voice: true, beep: true, buzz: true, quran: true, hadith: true, said: true, nudge: 0, lang: 'en' } });
+export const fresh = () => ({ v: 1, p: null, weights: {}, waist: {}, days: {}, foods: {}, lifts: {}, swap: {}, done: [], adj: 0, checked: null, set: { voice: true, beep: true, buzz: true, quran: true, hadith: true, said: true, nudge: 0, lang: 'en', radio: null, tune: true, fun: true, noshape: false } });
 export function clean(x) { // never trust a file: keep known fields with sane values
   if (!x || typeof x !== 'object' || x.v !== 1) throw new Error('This is not a Himma backup.');
   const s = fresh(), D = /^\d{4}-\d\d-\d\d$/, num = (v, a, b, d) => Number.isFinite(+v) && v !== null && v !== '' ? clamp(+v, a, b) : d, one = (v, l, d) => l.includes(v) ? v : d, sub = (v, l) => Array.isArray(v) ? l.filter(i => v.includes(i)) : [];
@@ -233,13 +264,14 @@ export function clean(x) { // never trust a file: keep known fields with sane va
     sex: one(p.sex, ['m', 'f'], 'm'), born: Math.round(num(p.born, y - 100, y - 10, d.born)), cm: num(p.cm, 120, 230, d.cm), kg: num(p.kg, 30, 350, d.kg), goal: num(p.goal, 30, 350, d.goal), pace: one(p.pace, ['easy', 'steady', 'fast'], 'steady'),
     country: /^[A-Z]{2}$/.test(p.country) ? p.country : 'MA', lowBmi: !!p.lowBmi, imperial: !!p.imperial, sleep: num(p.sleep, 3, 12, 7), days: sub(p.days, [0, 1, 2, 3, 4, 5, 6]), min: num(p.min, 10, 90, 30), follow: one(p.follow, ['prayer', 'fixed'], 'prayer'), train: one(p.train, Object.keys(SLOTS), 'clock'), bed: num(p.bed, 0, 300, 60), adjF: num(p.adjF, -30, 30, 0), adjI: num(p.adjI, -30, 30, 0), city: towns(p.country).find(t => t.n === p.city?.n) || null, at: /^([01]\d|2[0-3]):[0-5]\d$/.test(p.at) ? p.at : d.at,
     bells: !!p.bells, step: num(p.step, .5, 5, 2), maxBell: num(p.maxBell, 1, 60, 12), mix: one(p.mix, ['move', 'day'], 'move'), level: one(p.level, ['new', 'some', 'fit'], 'new'), job: one(p.job, ['sit', 'feet', 'hard'], 'sit'),
-    sore: sub(p.sore, ['knee', 'back', 'shoulder']), flags: sub(p.flags, ['heart', 'preg', 'meds', 'ed', 'injury']), start: D.test(p.start) ? p.start : iso(new Date()) }; if (!s.p.days.length) s.p.days = [1, 3, 5]; }
+    sore: sub(p.sore, ['knee', 'back', 'shoulder']), flags: sub(p.flags, ['heart', 'preg', 'meds', 'ed', 'injury']), start: D.test(p.start) ? p.start : iso(new Date()), since: D.test(p.since) ? p.since : null, shape: one(p.shape, SHAPES, null), aim: one(p.aim, AIMS, +p.goal < +p.kg - .05 ? 'lose' : 'keep') }; if (!s.p.days.length) s.p.days = [1, 3, 5]; }
   s.weights = dict(x.weights, v => num(v, 30, 350, null)); s.waist = dict(x.waist, v => num(v, 40, 250, null));
-  s.days = dict(x.days, v => v && typeof v === 'object' ? { sleep: num(v.sleep, 0, 14, undefined), walk: num(v.walk, 0, 600, 0), water: num(v.water, 0, 40, 0), fast: !!v.fast, desk: num(v.desk, 0, 50, 0), eat: Array.isArray(v.eat) ? v.eat.slice(0, 40).map(e => ({ n: String(e?.n ?? '').slice(0, 60), k: num(e?.k, 0, 5000, 0) })) : [] } : null);
+  s.days = dict(x.days, v => v && typeof v === 'object' ? { sleep: num(v.sleep, 0, 14, undefined), walk: num(v.walk, 0, 600, 0), water: num(v.water, 0, 40, 0), fast: !!v.fast, desk: num(v.desk, 0, 50, 0), eat: Array.isArray(v.eat) ? v.eat.slice(0, 40).map(e => ({ n: String(e?.n ?? '').slice(0, 60), k: num(e?.k, 0, 5000, 0), ...(e?.p ? { p: num(e.p, 0, 500, 0) } : {}), ...(Object.hasOwn(food, e?.i) ? { i: e.i, q: num(e.q, .1, 3000, 1), u: /^[a-z]{1,6}$/.test(e.u) ? e.u : 'g' } : {}) })) : [] } : null);
   for (const [k, v] of Object.entries(x.lifts || {})) if (Object.hasOwn(byId, k)) s.lifts[k] = { w: num(v?.w, 0, 60, 0), r: num(v?.r, 1, 30, 8) };
   for (const [k, v] of Object.entries(x.swap || {})) if (Object.hasOwn(byId, k) && Object.hasOwn(byId, v)) s.swap[k] = v;
+  for (const [k, v] of Object.entries(x.foods || {}).slice(-200)) if (k !== '__proto__') s.foods[k.slice(0, 60)] = num(v, 0, 5000, 0);
   s.done = (Array.isArray(x.done) ? x.done : []).filter(d => d && D.test(d.d)).slice(-3000).map(d => ({ d: d.d, type: one(d.type, ['strength', 'cardio', 'stretch'], 'strength'), min: num(d.min, 0, 300, 0), kcal: num(d.kcal, 0, 3000, 0) }));
-  s.adj = num(x.adj, -400, 400, 0); s.checked = D.test(x.checked) ? x.checked : null; for (const k of ['voice', 'beep', 'buzz']) s.set[k] = x.set?.[k] !== false; for (const k of ['quran', 'hadith', 'said']) s.set[k] = x.set?.[k] !== false; s.set.lang = one(x.set?.lang, ['en', 'ar'], 'en'); s.set.nudge = one(x.set?.nudge, [0, 30, 45, 60], 0); return s;
+  s.adj = num(x.adj, -400, 400, 0); s.checked = D.test(x.checked) ? x.checked : null; for (const k of ['voice', 'beep', 'buzz']) s.set[k] = x.set?.[k] !== false; for (const k of ['quran', 'hadith', 'said']) s.set[k] = x.set?.[k] !== false; s.set.lang = one(x.set?.lang, ['en', 'ar'], 'en'); { const q = x.set?.radio; if (q && /^https:\/\//.test(q.u) && q.u.length < 500) s.set.radio = { n: String(q.n ?? '').slice(0, 60), u: q.u }; } s.set.noshape = x.set?.noshape === true; s.set.fun = x.set?.fun !== false; s.set.tune = x.set?.tune !== false; s.set.nudge = one(x.set?.nudge, [0, 30, 45, 60], 0); return s;
 }
 
 export const SOURCES = [
@@ -248,6 +280,11 @@ export const SOURCES = [
   ['The 3,500 kcal rule promises too much', 'In seven supervised studies people lost 20 lb on average where the rule predicted nearly 28 lb.', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC4024447'],
   ['Lifting while eating less', 'In a 2025 network meta-analysis, cutting calories alone lost muscle. Adding exercise protected it.', 'https://www.frontiersin.org/articles/10.3389/fnut.2025.1579024/full'],
   ['Weekly movement', 'WHO: 150 to 300 active minutes a week, plus strength work on two or more days.', 'https://www.ncbi.nlm.nih.gov/books/NBK566048/'],
+  ['Full body or split', 'In 14 studies with 392 people, both built the same strength and muscle when the total work was equal. Full body needs fewer days, and a missed day costs less.', 'https://pubmed.ncbi.nlm.nih.gov/38595233/'],
+  ['How many sets', 'The 2026 American College of Sports Medicine position: train every major muscle at least twice a week, 2 to 3 sets for strength, and about 10 sets a week per muscle for the most growth. Light and heavy weights both build muscle.', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12965823'],
+  ['Belly fat', 'In 13 studies with 1,158 people, training one area did not burn the fat on it. The belly shrinks when the whole body loses fat, so the plan trains all of you.', 'https://doi.org/10.5114/HM.2022.110373'],
+  ['Building muscle', 'Researchers suggest eating 5 to 20% above what you burn and gaining 0.25 to 0.5% of your weight a week. In their small trial, gaining faster mostly added fat.', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC10620361/'],
+  ['Calories in food', 'Values come from the US Department of Agriculture. Dishes such as tagine are worked out from a typical home recipe, so treat them as estimates.', 'https://fdc.nal.usda.gov/'],
   ['Protein', 'Muscle gains level off at about 1.6 g per kg a day (49 studies, 1,863 people).', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC5867436/'],
   ['Sleep', 'On the same diet, short sleep cut the share of weight lost as fat by 55%. A small study of 10 people, so treat it as a strong hint.', 'https://pubmed.ncbi.nlm.nih.gov/20921542/'],
   ['Prayer times', 'Worked out on your device from the sun, with the angles used in your country. In Morocco they match the printed Fajr and Isha. Your mosque may differ by a few minutes, which you can adjust.', 'https://praytimes.org/docs/methods'],

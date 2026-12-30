@@ -2,7 +2,7 @@
 
 A daily training plan for losing weight and getting fit again, built around one person: sex, age, height, weight, goal, country, sleep, days and minutes. Same spirit as [Hsab](https://github.com/jouamou/hsab) and [Irtaqi](https://github.com/jouamou/irtaqi): no build step, no account, no ads, works offline.
 
-**No personal data lives in this repository.** Everything you enter stays in your browser. Never commit a backup file here.
+**No personal data lives in this repository.** Everything you enter stays in your browser. Only the radio goes online: the list from [Radio Browser](https://www.radio-browser.info) gets a country or search word, and the station you play sees your connection. Never commit a backup file here.
 
 ## What it does
 - **Guided session:** warm-up, strength, short intervals, stretching. Dumbbell and bodyweight moves alternate, every exercise or every other day.
@@ -10,6 +10,12 @@ A daily training plan for losing weight and getting fit again, built around one 
 - **Gets harder by itself:** after the last set you say how many more you could have done. First more reps, then more weight. Moves change every four weeks and every fifth week is easier.
 - **Adapts each day:** time available, a short night, fasting, hot season.
 - **Calories and forecast:** a daily target with protein, and a curve that bends as the body gets lighter. After three weeks of weigh-ins it offers a correction.
+- **A goal that fits your body:** pick slim, athletic, belly or fuller, then lose fat, build muscle or stay and get fitter. Food, sets, pauses and forecast follow.
+- **Full body every time:** legs, hips, push, pull and core in every strength session from 15 minutes up, with the sets per muscle each week.
+- **Food by typing:** "2 eggs, half a khobz, coffee with milk" in English, Arabic or French becomes calories and protein. Foods you add yourself are remembered.
+- **Deficit at a glance:** eaten against burned today, walks and training included, and the last seven days.
+- **Free radio** while you train, quieter when the voice speaks.
+- **A playful coach**, funny and kind, with ranks that dress the figure. It can be set to calm.
 - **Meal ideas** from the region you live in. Calories shown are the budget for the meal, not a measurement of the dish.
 
 - **Your day follows Fajr and Isha:** wake, training and sleep times move every day with the prayer times of your city, worked out on the device. Fixed hours are possible too.
@@ -27,6 +33,9 @@ Never below 1,200 kcal (women) or 1,500 kcal (men), never more than 1% of body w
 | Energy at rest | [Mifflin-St Jeor](https://pubmed.ncbi.nlm.nih.gov/23631843/), times 1.4, 1.55 or 1.7 for the kind of day |
 | Exercise energy | [2024 Compendium](https://pacompendium.com/conditioning-exercise), only what exercise adds, cautious values |
 | Forecast | Day by day; burns 22 kcal less for each kg lost ([Hall](https://pmc.ncbi.nlm.nih.gov/articles/PMC3880593)), 7,700 kcal per kg |
+| Full body | [Split or full body, 14 studies](https://pubmed.ncbi.nlm.nih.gov/38595233/), [ACSM 2026](https://pmc.ncbi.nlm.nih.gov/articles/PMC12965823) |
+| Building muscle | 5 to 15% above what you burn, at most 0.5% of body weight a week ([surplus trial](https://pmc.ncbi.nlm.nih.gov/articles/PMC10620361/)) |
+| Food values | [USDA FoodData Central](https://fdc.nal.usda.gov/), SR Legacy, public domain, as packaged by [TempoLife](https://tempolife.app) (CC BY 4.0). Dishes are home-recipe estimates |
 | Protein | [1.6 g per kg](https://pmc.ncbi.nlm.nih.gov/articles/PMC5867436/), counted on an adjusted weight |
 | Weekly movement | [WHO 2020](https://www.ncbi.nlm.nih.gov/books/NBK566048/) |
 | Prayer times | Sun position with [each country's angles](https://praytimes.org/docs/methods), tested against adhan-js and a printed Moroccan timetable. An estimate: your mosque comes first |
@@ -39,6 +48,6 @@ Design choices without a single source behind them: set and pause lengths, start
 Quran text: Uthmani, compared between two published copies; meaning by Saheeh International. Some entries are part of a longer ayah. Hadith: Bukhari, Muslim and Tirmidhi, Arabic and English cut by script from [hadith-api](https://github.com/fawazahmed0/hadith-api). The English of Al-Mutanabbi is our own.
 
 ## Files
-`engine.js` all the reasoning · `data.js` exercises, countries, food · `figure.js` the figures · `prayer.js` prayer times · `cities.js` towns (GeoNames, CC BY 4.0) · `words.js` daily words · `lang.js` and `ar.js` Arabic · `app.js` screens and player · `sw.js` offline use. Bump the version in `sw.js` when files are added.
+`engine.js` all the reasoning · `data.js` exercises, countries, food · `foods.js` and `foodlog.js` foods and typed entries · `radio.js` radio · `coach.js` jokes and ranks · `figure.js` the figures · `prayer.js` prayer times · `cities.js` towns (GeoNames, CC BY 4.0) · `words.js` daily words · `lang.js` and `ar.js` Arabic · `app.js` screens and player · `sw.js` offline use. Bump the version in `sw.js` when files are added.
 
 Tests: `node --test "tests/*.test.mjs"`. Fonts: Lexend, Readex Pro and Amiri Quran (SIL Open Font License).
