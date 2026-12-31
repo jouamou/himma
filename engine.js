@@ -210,6 +210,10 @@ export function session(p, day, opt = {}) {
     const core = main > 600 ? 180 : 0; intervals(main - core, main > 700 ? 6 : 4); if (core) { rest(20); intervals(core - 20, 2, 'core'); }
   }
   while (steps.at(-1)?.k === 'rest') steps.pop();
+  if (opt.alt !== false) steps.forEach((s, i) => { // from the second round, a timed bodyweight move changes position halfway
+    if (s.k !== 'work' || s.reps || s.set < 2 || byId[s.id].eq === 'd' || byId[s.id].uni || s.sec < 30) return;
+    const l = options(p, day, s.id, steps).filter(e => e.hold && !e.uni && e.eq !== 'd'); if (l.length) s.alt = l[(i + wk) % Math.min(2, l.length)].id;
+  });
 
   const did = new Set(steps.filter(s => s.k === 'work').map(s => byId[s.id].pat)); if (type === 'stretch') ['squat', 'hinge', 'push', 'pull'].forEach(x => did.add(x));
   const hold = c.older ? 40 : 30, left = type === 'stretch' ? T - total(steps) : Math.max(ct, Math.min(T - total(steps) - 15, 480));
@@ -258,13 +262,26 @@ export function reset(p, place, n = 0) {
 }
 export function swaps(p, day, id, off = []) { const e = byId[id]; return EX.filter(x => x.id !== id && x.pat === e.pat && (e.pat !== 'core' || x.hold) && (p.bells || x.eq !== 'd') && x.lvl <= Math.max(ability(p, day).lvl, e.lvl) && (!x.imp || ability(p, day).impact) && !x.no.some(s => p.sore.includes(s))); }
 
+// ---------- another position for the same muscles ----------
+export const position = e => { const q = e.pose[0], z = e.pose.at(-1); return e.prop === 'chair' && e.pat === 'posture' ? 'seat' : Math.abs(q.t) > 60 && q.p[1] > 105 || q.p[1] > 105 && z.p[1] > 105 && !e.prop ? 'floor' : 'stand'; };
+export function options(p, day, id, steps = []) { // different positions first, moves already planned today last
+  const used = new Set(steps.map(s => s.id)), at = position(byId[id]), rank = e => (used.has(e.id) ? 2 : 0) + (position(e) === at ? 1 : 0);
+  return swaps(p, day, id).sort((a, b) => rank(a) - rank(b));
+}
+export function change(p, lifts, steps, i, to) { // from this step on, the new move takes the place of the old one
+  const from = steps[i].id, e = byId[to], d = dose(p, lifts, e);
+  return steps.map((s, n) => { if (n < i || s.id !== from || s.k !== steps[i].k) { if (n >= i && s.alt === to) { const { alt, ...x } = s; return x; } return s; }
+    const { reps, ask, alt, w, ...x } = s; if (s.k !== 'work') return { ...x, id: to };
+    const last = !steps.slice(n + 1).some(q => q.id === from && q.k === 'work'); return { ...x, id: to, w: d.w, ...(e.hold ? { sec: s.part === 'cardio' ? s.sec : 30 * (e.uni ? 2 : 1) } : { sec: secOf(e, d.r), reps: d.r, ask: last }) }; });
+}
+
 export function meals(p, kcal, protein, fasting) {
   return (fasting ? [['Iftar', .4, 1], ['Evening meal', .25, 2], ['Suhoor', .35, 0]] : [['Breakfast', .25, 0], ['Lunch', .35, 1], ['Dinner', .3, 2], ['Snack', .1, 3]])
     .map(([n, s, i]) => ({ n, i, kcal: round(kcal * s, 10), protein: round(protein * s, 1) }));
 }
 
 // ---------- saved data ----------
-export const fresh = () => ({ v: 1, p: null, weights: {}, waist: {}, days: {}, foods: {}, lifts: {}, swap: {}, done: [], lv: null, adj: 0, checked: null, set: { voice: true, beep: true, buzz: true, quran: true, hadith: true, said: true, nudge: 0, lang: 'en', radio: null, tune: true, fun: true, noshape: false } });
+export const fresh = () => ({ v: 1, p: null, weights: {}, waist: {}, days: {}, foods: {}, lifts: {}, swap: {}, done: [], lv: null, adj: 0, checked: null, set: { voice: true, beep: true, buzz: true, quran: true, hadith: true, said: true, nudge: 0, lang: 'en', radio: null, tune: true, fun: true, noshape: false, alt: true } });
 export function clean(x) { // never trust a file: keep known fields with sane values
   if (!x || typeof x !== 'object' || x.v !== 1) throw new Error('This is not a Himma backup.');
   const s = fresh(), D = /^\d{4}-\d\d-\d\d$/, num = (v, a, b, d) => Number.isFinite(+v) && v !== null && v !== '' ? clamp(+v, a, b) : d, one = (v, l, d) => l.includes(v) ? v : d, sub = (v, l) => Array.isArray(v) ? l.filter(i => v.includes(i)) : [];
@@ -280,7 +297,7 @@ export function clean(x) { // never trust a file: keep known fields with sane va
   for (const [k, v] of Object.entries(x.swap || {})) if (Object.hasOwn(byId, k) && Object.hasOwn(byId, v)) s.swap[k] = v;
   for (const [k, v] of Object.entries(x.foods || {}).slice(-200)) if (k !== '__proto__') s.foods[k.slice(0, 60)] = num(v, 0, 5000, 0);
   s.done = (Array.isArray(x.done) ? x.done : []).filter(d => d && D.test(d.d)).slice(-3000).map(d => ({ d: d.d, type: one(d.type, ['strength', 'cardio', 'stretch'], 'strength'), min: num(d.min, 0, 300, 0), kcal: num(d.kcal, 0, 3000, 0) }));
-  s.lv = num(x.lv, 1, 999, null); s.adj = num(x.adj, -400, 400, 0); s.checked = D.test(x.checked) ? x.checked : null; for (const k of ['voice', 'beep', 'buzz']) s.set[k] = x.set?.[k] !== false; for (const k of ['quran', 'hadith', 'said']) s.set[k] = x.set?.[k] !== false; s.set.lang = one(x.set?.lang, ['en', 'ar'], 'en'); { const q = x.set?.radio; if (q && /^https:\/\//.test(q.u) && q.u.length < 500) s.set.radio = { n: String(q.n ?? '').slice(0, 60), u: q.u }; } s.set.noshape = x.set?.noshape === true; s.set.fun = x.set?.fun !== false; s.set.tune = x.set?.tune !== false; s.set.nudge = one(x.set?.nudge, [0, 30, 45, 60], 0); return s;
+  s.lv = num(x.lv, 1, 999, null); s.adj = num(x.adj, -400, 400, 0); s.checked = D.test(x.checked) ? x.checked : null; for (const k of ['voice', 'beep', 'buzz']) s.set[k] = x.set?.[k] !== false; for (const k of ['quran', 'hadith', 'said']) s.set[k] = x.set?.[k] !== false; s.set.lang = one(x.set?.lang, ['en', 'ar'], 'en'); { const q = x.set?.radio; if (q && /^https:\/\//.test(q.u) && q.u.length < 500) s.set.radio = { n: String(q.n ?? '').slice(0, 60), u: q.u }; } s.set.noshape = x.set?.noshape === true; s.set.fun = x.set?.fun !== false; s.set.tune = x.set?.tune !== false; s.set.alt = x.set?.alt !== false; s.set.nudge = one(x.set?.nudge, [0, 30, 45, 60], 0); return s;
 }
 
 export const SOURCES = [

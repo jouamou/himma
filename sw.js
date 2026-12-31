@@ -1,5 +1,5 @@
 // Network first, so updates show at once. The saved copy is used when there is no connection.
-const C = 'himma-5', F = ['./', 'app.css', 'app.js', 'engine.js', 'data.js', 'foods.js', 'foodlog.js', 'radio.js', 'coach.js', 'figure.js', 'prayer.js', 'cities.js', 'words.js', 'lang.js', 'ar.js', 'amiri-quran.woff2', 'readex-ar.woff2', 'lexend.woff2', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const C = 'himma-6', F = ['./', 'app.css', 'app.js', 'engine.js', 'data.js', 'foods.js', 'foodlog.js', 'radio.js', 'coach.js', 'figure.js', 'parts.js', 'heat.js', 'prayer.js', 'cities.js', 'words.js', 'lang.js', 'ar.js', 'amiri-quran.woff2', 'readex-ar.woff2', 'lexend.woff2', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(F))); self.skipWaiting(); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('himma-') && x !== C).map(x => caches.delete(x)))).then(() => clients.claim())));
 self.addEventListener('fetch', e => {

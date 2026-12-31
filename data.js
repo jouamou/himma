@@ -1,5 +1,5 @@
 // Exercises, poses, countries and food. Poses are drawn by figure.js:
-// p hip, t torso lean in degrees (0 upright, + forward), H hands, F ankles, c spine curve, ke/el bend direction.
+// p hip, t torso lean in degrees (0 upright, + forward), H hands, F ankles, c spine curve, tw degrees the trunk turns towards you.
 const st = (H, F, o) => ({ p: [100, 82], t: 0, H, F: F || [[100, 138], [100, 138]], ...o });
 const S = [[100, 138], [100, 138]], W = [[94, 138], [106, 138]];
 const sq = H => ({ p: [80, 112], t: 38, H, F: S });
@@ -36,7 +36,7 @@ export const EX = [
   { id: 'super', n: 'Superman pull-down', pat: 'pull', eq: 'b', lvl: 1, no: ['back'], spr: 3.5, tip: 'Lie face down. Lift your chest slightly, pull your elbows to your ribs, then reach long again.', pose: [{ p: [92, 134], t: 86, H: two(178, 126), F: two(37, 134) }, { p: [92, 134], t: 76, H: two(130, 116), F: two(37, 130) }] },
   // core
   { id: 'plank', n: 'Forearm plank', pat: 'core', eq: 'b', lvl: 2, no: ['shoulder'], hold: 1, tip: 'Elbows under shoulders. Squeeze your glutes, and breathe.', pose: [{ p: [94, 124], t: 80, H: two(159, 138), F: two(39, 135) }, { p: [94, 122], t: 82, H: two(159, 138), F: two(39, 135) }] },
-  { id: 'side', n: 'Side plank', pat: 'core', eq: 'b', lvl: 2, no: ['shoulder'], hold: 1, uni: 1, tip: 'Elbow under your shoulder, hips high. Bend your knees if you need it easier.', pose: [{ p: [94, 122], t: 80, H: [[159, 138], [137, 72]], F: two(39, 135) }, { p: [94, 120], t: 82, H: [[159, 138], [137, 72]], F: two(39, 135) }] },
+  { id: 'side', n: 'Side plank', pat: 'core', eq: 'b', lvl: 2, no: ['shoulder'], hold: 1, uni: 1, tip: 'Elbow under your shoulder, hips high. Bend your knees if you need it easier.', pose: [{ p: [94, 120], t: 72, tw: 90, H: [[137, 66], [150, 138]], F: two(39, 135) }, { p: [94, 117], t: 75, tw: 90, H: [[137, 64], [150, 138]], F: two(39, 135) }] },
   { id: 'deadbug', n: 'Dead bug', pat: 'core', eq: 'b', lvl: 1, no: [], hold: 1, spr: 4, tip: 'Press your lower back into the floor. Reach opposite arm and leg away slowly, then switch.', pose: [lie([[56, 89], [14, 122]], [[154, 122], [140, 104]]), lie(two(56, 89), two(140, 104)), lie([[14, 122], [56, 89]], [[140, 104], [154, 122]])] },
   { id: 'birddog', n: 'Bird dog', pat: 'core', eq: 'b', lvl: 1, no: [], hold: 1, spr: 4, tip: 'On hands and knees, reach opposite arm and leg. Hold still for a breath, then switch.', pose: [quad([[164, 86], [126, 138]], [[54, 136], [26, 102]]), quad(), quad([[126, 138], [164, 86]], [[26, 102], [54, 136]])] },
   // intervals
@@ -66,7 +66,7 @@ export const EX = [
   { id: 'hipopen', n: 'Standing hip opener', pat: 'posture', lvl: 1, no: [], hold: 1, uni: 1, spr: 6, desk: 1, tip: 'One foot back, heel up. Tuck your hips under until the front of the back hip opens. It undoes sitting.', pose: [{ p: [94, 86], t: 0, H: two(106, 76), F: [[116, 138], [64, 134]] }, { p: [99, 88], t: -6, H: two(110, 78), F: [[116, 138], [64, 134]] }] },
   { id: 'stand', n: 'Stand up, sit down', pat: 'posture', lvl: 1, no: [], hold: 1, spr: 4, prop: 'chair', desk: 1, tip: 'Slowly, without your hands. Stand fully tall each time.', pose: [st(two(114, 58)), { p: [74, 106], t: 22, H: two(108, 82), F: S }] },
   { id: 'angel', n: 'Wall angels', pat: 'posture', lvl: 1, no: ['shoulder'], hold: 1, spr: 5, front: 1, tip: 'Back against a wall, arms bent. Slide them up and down, ribs quiet, head and hands close to the wall.', pose: [st([[66, 20], [134, 20]], W), st([[82, -3], [118, -3]], W)] },
-  { id: 'open', n: 'Open the chest', pat: 'posture', lvl: 1, no: [], hold: 1, uni: 1, spr: 5, tip: 'On hands and knees, turn and reach one arm to the ceiling. Follow your hand with your eyes.', pose: [quad([[126, 138], [104, 122]]), quad([[126, 138], [118, 56]])] },
+  { id: 'open', n: 'Open the chest', pat: 'posture', lvl: 1, no: [], hold: 1, uni: 1, spr: 5, tip: 'On hands and knees, turn and reach one arm to the ceiling. Follow your hand with your eyes.', pose: [quad([[104, 122], [126, 138]]), quad([[118, 52], [126, 138]], 0, { tw: 55 })] },
   // stretching; m: what it releases
   { id: 'quadst', n: 'Standing quad stretch', pat: 'stretch', lvl: 1, no: ['knee'], hold: 1, uni: 1, m: ['squat', 'cardio'], prop: 'wall', tip: 'Hold your foot behind you, knees together, hips forward.', pose: [st([[82, 80], [141, 52]], [[80, 86], [100, 138]])] },
   { id: 'hamst', n: 'Seated hamstring stretch', pat: 'stretch', lvl: 1, no: [], hold: 1, m: ['hinge', 'cardio'], tip: 'Legs long, back flat. Reach forward until you feel a gentle pull.', pose: [{ p: [66, 130], t: 48, H: two(118, 124), F: two(121, 136), up: 1 }] },

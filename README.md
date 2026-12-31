@@ -6,7 +6,9 @@ A daily training plan for losing weight and getting fit again, built around one 
 
 ## What it does
 - **Guided session:** warm-up, strength, short intervals, stretching. Dumbbell and bodyweight moves alternate, every exercise or every other day.
-- **Timer and counter:** counts reps and pauses hands-free, with a moving figure, voice, beeps and vibration. Red screen means work, pale screen means rest. The screen stays on.
+- **Timer and counter:** counts reps and pauses hands-free, with a moving figure, voice, beeps and vibration. The screen stays on.
+- **The colour is the effort:** calm teal while it is easy, blue and plum as it builds, red only for the hardest minutes near the end, then back to calm. A pale screen means rest.
+- **Switch position:** one tap swaps a move for another one for the same muscles, standing or on the floor. Some intervals change by themselves halfway; Settings can turn that off.
 - **Gets harder by itself:** after the last set you say how many more you could have done. First more reps, then more weight. Moves change every four weeks and every fifth week is easier.
 - **Adapts each day:** time available, a short night, fasting, hot season.
 - **Calories and forecast:** a daily target with protein, and a curve that bends as the body gets lighter. After three weeks of weigh-ins it offers a correction.
@@ -15,7 +17,7 @@ A daily training plan for losing weight and getting fit again, built around one 
 - **Food by typing:** "2 eggs, half a khobz, coffee with milk" in English, Arabic or French becomes calories and protein. Foods you add yourself are remembered.
 - **Deficit at a glance:** eaten against burned today, walks and training included, and the last seven days.
 - **Free radio** while you train, quieter when the voice speaks.
-- **A sarcastic coach** with a good heart: an original character that does every exercise, reacts to weigh-ins and pokes, and mocks excuses, never bodies or meals. It can be set to calm.
+- **A sarcastic coach** with a good heart: an original 3D character that does every exercise, has a silly name for each one, reacts to weigh-ins and pokes, and mocks excuses, never bodies or meals. It has no face and dresses modestly: a loose hooded tunic, or a sports hijab and a longer tunic when the profile is a woman. Drag it to see a move from another side. It can be set to calm.
 - **Levels:** points for training, walking, writing things down and coming back after a break. A missed day costs nothing, and weight or eating less never earns points. Levels dress the coach.
 - **Meal ideas** from the region you live in. Calories shown are the budget for the meal, not a measurement of the dish.
 
@@ -50,6 +52,8 @@ Design choices without a single source behind them: set and pause lengths, start
 Quran text: Uthmani, compared between two published copies; meaning by Saheeh International. Some entries are part of a longer ayah. Hadith: Bukhari, Muslim and Tirmidhi, Arabic and English cut by script from [hadith-api](https://github.com/fawazahmed0/hadith-api). The English of Al-Mutanabbi is our own.
 
 ## Files
-`engine.js` all the reasoning · `data.js` exercises, countries, food · `foods.js` and `foodlog.js` foods and typed entries · `radio.js` radio · `coach.js` jokes and levels · `figure.js` the figures · `prayer.js` prayer times · `cities.js` towns (GeoNames, CC BY 4.0) · `words.js` daily words · `lang.js` and `ar.js` Arabic · `app.js` screens and player · `sw.js` offline use. Bump the version in `sw.js` when files are added.
+`engine.js` all the reasoning · `data.js` exercises, countries, food · `foods.js` and `foodlog.js` foods and typed entries · `radio.js` radio · `coach.js` jokes and levels · `figure.js` the coach in 3D (WebGL, no library) · `parts.js` its parts, made in Blender by `tools/parts.py` · `heat.js` effort and its colours · `prayer.js` prayer times · `cities.js` towns (GeoNames, CC BY 4.0) · `words.js` daily words · `lang.js` and `ar.js` Arabic · `app.js` screens and player · `sw.js` offline use. Bump the version in `sw.js` when files are added.
+
+Rebuild the parts: `blender -b --factory-startup -P tools/parts.py -- parts.js`.
 
 Tests: `node --test "tests/*.test.mjs"`. Fonts: Lexend, Readex Pro and Amiri Quran (SIL Open Font License).
