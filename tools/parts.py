@@ -4,7 +4,7 @@
 import bpy, bmesh, sys, math, base64, struct
 from mathutils import Vector, Matrix
 OUT = sys.argv[sys.argv.index('--') + 1]
-SKIN, SHIRT, PANTS, SHOE, SOLE, GOLD, DARK, METAL, WHITE = range(9)
+SKIN, SHIRT, PANTS, SHOE, SOLE, GOLD, DARK, METAL, WHITE = range(9); CAPE, BURG, STRAW, BLUE, TEA, MINT = range(12, 18); HAIR, HAIR2 = 20, 21
 V = lambda x, y, z: Vector((x, y, z))
 
 def fresh(name):
@@ -30,12 +30,12 @@ def blend(name, build, voxel, tris, smooth=6): # melt the pieces into one soft s
     m = o.modifiers.new('d', 'DECIMATE'); m.ratio = min(1, tris / n); bpy.ops.object.modifier_apply(modifier=m.name)
     return o
 def paint(o, rule):
-    while len(o.data.materials) < 13: o.data.materials.append(None)
+    while len(o.data.materials) < 22: o.data.materials.append(None)
     for f in o.data.polygons: f.material_index = rule(f.center, f.normal)
     return o
 def hard(name, build, bevel=0):
     o = fresh(name); bm = bmesh.new(); build(bm); bm.to_mesh(o.data); bm.free(); use(o)
-    while len(o.data.materials) < 13: o.data.materials.append(None)
+    while len(o.data.materials) < 22: o.data.materials.append(None)
     if bevel:
         m = o.modifiers.new('b', 'BEVEL'); m.width = bevel; m.segments = 2; m.limit_method = 'ANGLE'; m.angle_limit = math.radians(40); bpy.ops.object.modifier_apply(modifier=m.name)
     return o
@@ -51,12 +51,48 @@ def tassel(bm): ball(bm, (-11.2, -27, 0), 2.1, WHITE, 14, 10); rod(bm, (-11.2, -
 def hand(bm):
     rod(bm, (-2.5, 0, 0), (2, 0, 0), 3.1); ball(bm, (4.2, 0, 0), (4.6, 3, 4.1)); ball(bm, (8, -1.1, .1), (4, 2.5, 3.8)); ball(bm, (10, -2.4, .1), (2.6, 2.2, 3.4))
     ball(bm, (4.4, -1.1, -3.6), (3.4, 1.9, 1.9), rot=Matrix.Rotation(.7, 4, 'Y'))
-# shoe: ankle at 0, toes along +x, ground at y = -5
+# belgha: a pointed leather slipper with an open heel. Ankle at 0, toes along +x, ground at y = -5
+def loft(bm, rows, mat): # rings of points become a closed skin
+    R = [[bm.verts.new(V(*p)) for p in q] for q in rows]; n = len(R[0])
+    for A, B in zip(R, R[1:]):
+        for i in range(n): bm.faces.new((A[i], B[i], B[(i + 1) % n], A[(i + 1) % n])).material_index = mat
+    bm.faces.new(R[0]).material_index = mat; bm.faces.new(R[-1]).material_index = mat
+def spline(P, n): # smooth numbers between a few hand-set ones
+    out = []
+    for i in range(n + 1):
+        t = i / n * (len(P) - 1); k = min(int(t), len(P) - 2); f = t - k; a, b, c, d = P[max(0, k - 1)], P[k], P[k + 1], P[min(len(P) - 1, k + 2)]
+        out.append([.5 * (2 * b[q] + (c[q] - a[q]) * f + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * f * f + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * f ** 3) for q in range(len(b))])
+    return out
 def shoe(bm):
-    ball(bm, (-.6, -1.4, 0), (5.2, 4.6, 4.5)); ball(bm, (4.4, -2.2, 0), (6, 3.6, 4.5)); ball(bm, (8.6, -2.7, .2), (5, 3, 4.6)); rod(bm, (0, -1, 0), (-.3, 3.2, 0), 4.1)
+    S = spline([(-5.2, 1.6, -3.9, -4.4), (-3.6, 3.7, -3.4, -4.5), (-.6, 4.5, -2.6, -4.6), (2.2, 4.8, .3, -4.6), (5.2, 4.9, .3, -4.6), (8.4, 4.5, -.8, -4.6), (11.4, 3.4, -1.9, -4.5), (14.2, 1.9, -2.3, -4), (16.6, .9, -1.4, -2.9), (18, .25, -.2, -.8)], 26)
+    loft(bm, [[(x, (t + b) / 2 + (t - b) / 2 * math.sin(a), w * math.copysign(abs(math.cos(a)) ** .85, math.cos(a))) for a in (2 * math.pi * i / 24 for i in range(24))] for x, w, t, b in S], SHOE)
 def sole(bm):
-    for x, r in ((-1.4, 4.7), (2, 4.5), (5.5, 4.8), (9, 5)): rod(bm, (x, -5, .1), (x, -2.9, .1), r)
-    rod(bm, (-1.4, -5, 0), (-1.4, -2.9, 0), 4.7)
+    S = spline([(-5.7, 1.4), (-4, 3.9), (-.6, 4.8), (2.2, 5.1), (5.2, 5.2), (8.4, 4.8), (11.4, 3.7), (14, 2.2), (15.4, .8)], 20); up = lambda x: max(0, x - 10) ** 2 * .035
+    loft(bm, [[(x, -4.95 + up(x), -w), (x, -4.1 + up(x), -w), (x, -4.1 + up(x), w), (x, -4.95 + up(x), w)] for x, w in S], SOLE)
+def foot(bm): ball(bm, (-1.4, -1.6, 0), (4, 3.4, 3.7)); ball(bm, (3, -2.2, 0), (4.6, 2.6, 3.6)); rod(bm, (-.3, -1, 0), (-.3, 3.4, 0), 3.7)
+# straw hat of the northern mountains, with wool pompoms
+def taraza(bm):
+    n = 40; prof = ((23, 4.6), (23.4, 5.4), (17, 7.4), (14.6, 8.4), (13, 13), (9.5, 17), (4, 19.2)); rows = [[bm.verts.new(V(R * math.cos(2 * math.pi * i / n), y + (.5 * math.cos(6 * math.pi * i / n) if R > 20 else 0), R * math.sin(2 * math.pi * i / n))) for i in range(n)] for R, y in prof]
+    for k, (A, B) in enumerate(zip(rows, rows[1:])):
+        for i in range(n): bm.faces.new((A[i], B[i], B[(i + 1) % n], A[(i + 1) % n])).material_index = STRAW
+    bm.faces.new(rows[-1]).material_index = STRAW; bm.faces.new(rows[0]).material_index = STRAW
+    for k in range(4):
+        a = math.pi / 4 + k * math.pi / 2; c, z = math.cos(a), math.sin(a); rod(bm, (23 * c, 5.2, 23 * z), (12 * c, 14.6, 12 * z), .6, BLUE, seg=8); ball(bm, (23.6 * c, 3.4, 23.6 * z), 2.5, BLUE, 12, 8)
+    ball(bm, (0, 20.2, 0), 3, BLUE, 14, 10)
+    for i in range(20): a = 2 * math.pi * i / 20; ball(bm, (14.9 * math.cos(a), 9, 14.9 * math.sin(a)), (1.9, 1, 1.9), BLUE, 8, 6)
+def tarbouche(bm):
+    rod(bm, (0, 6.6, 0), (-.8, 22.5, 0), 14.3, BURG, 10.6, 36); rod(bm, (-.8, 22.4, 0), (-.8, 24, 0), .8, DARK, seg=10); pts = [(-.8, 23.8, 0), (-6, 23.6, 5), (-9.4, 21.4, 8.4), (-11.6, 14, 10.4)]
+    for a, b in zip(pts, pts[1:]): rod(bm, a, b, .7, DARK, seg=8); ball(bm, b, .8, DARK, 8, 6)
+    ball(bm, pts[-1], 1.4, GOLD, 10, 8); rod(bm, pts[-1], (-12, 8, 10.8), 1, DARK, 1.9, 12)
+# teapot: handle at 0 (in the hand), spout along +x
+def teapot(bm):
+    ball(bm, (9, -2, 0), (6.6, 6, 6.2), METAL, 24, 16); rod(bm, (9, -8.6, 0), (9, -6.6, 0), 4.4, METAL); rod(bm, (9, 3, 0), (9, 4.6, 0), 4, METAL, 3.4); ball(bm, (9, 6, 0), (3.6, 2.6, 3.6), METAL, 18, 10); ball(bm, (9, 9.4, 0), 1.3, GOLD, 10, 8)
+    for a, b, p, q in (((14, -3, 0), (18.4, 0, 0), 1.9, 1.4), ((18.4, 0, 0), (21.4, 4.6, 0), 1.4, 1), ((4, 3, 0), (.4, 3.4, 0), 1, 1), ((.4, 3.4, 0), (-.8, -1, 0), 1, 1.1), ((-.8, -1, 0), (3.4, -4.4, 0), 1.1, 1)): rod(bm, a, b, p, METAL, q, 12); ball(bm, b, q * 1.02, METAL, 10, 8)
+def glass(bm): rod(bm, (0, -5, 0), (0, 3, 0), 2.7, TEA, 3.5, 18); rod(bm, (0, 3, 0), (0, 5, 0), 3.5, WHITE, 3.7, 18); rod(bm, (0, -.4, 0), (0, .8, 0), 3.35, GOLD, 3.5, 18); ball(bm, (1.2, 5.6, .6), (2, 1.2, 1.2), MINT, 8, 6); ball(bm, (-1, 6, -.8), (1.2, 1.7, 1), MINT, 8, 6)
+def pouf(bm): # leather, sits on y = 0
+    ball(bm, (0, 13, 0), (19, 13.5, 19), TEA, 32, 16)
+    for i in range(8): a = 2 * math.pi * i / 8; ball(bm, (13.6 * math.cos(a), 22.4, 13.6 * math.sin(a)), (3, 1.2, 3), WHITE, 8, 6)
+    ball(bm, (0, 26.2, 0), (4.5, .9, 4.5), WHITE, 16, 8)
 def bell(bm): # handle along z
     rod(bm, (0, 0, -7), (0, 0, 7), 1.7, METAL)
     for s in (1, -1): rod(bm, (0, 0, 6 * s), (0, 0, 9 * s), 6.4, DARK, seg=12); rod(bm, (0, 0, 9 * s), (0, 0, 11.4 * s), 5, DARK, seg=12); rod(bm, (0, 0, 11.4 * s), (0, 0, 12 * s), 2.4, GOLD, seg=12)
@@ -83,25 +119,30 @@ def ring(bm, y0, y1, grow, mat, tilt=0, n=40, a0=0, a1=2 * math.pi, lift=None): 
 def band(bm):
     ring(bm, 4.4, 9, 1, GOLD, 1.2); ball(bm, (-14.4, 5.6, 0), 2, GOLD, 12, 8)
     for s in (1, -1): rod(bm, (-14.6, 5.4, 0), (-19.5, 1.5, 4 * s), 1.1, GOLD, 1.9, 10)
-def cap(bm):
-    n, m = 32, 8; top = []
-    for j in range(m):
-        t = j / m * math.pi / 2; top.append([bm.verts.new(V(15.6 * math.cos(t) * math.cos(a), 5 + 14 * math.sin(t), 15 * math.cos(t) * math.sin(a))) for a in [2 * math.pi * i / n for i in range(n)]])
-    tip = bm.verts.new(V(0, 19, 0))
-    for j in range(m - 1):
-        for i in range(n): bm.faces.new((top[j][i], top[j + 1][i], top[j + 1][(i + 1) % n], top[j][(i + 1) % n])).material_index = GOLD
-    for i in range(n): bm.faces.new((top[-1][i], tip, top[-1][(i + 1) % n])).material_index = GOLD
-    ball(bm, (0, 19.1, 0), (1.6, .9, 1.6), DARK, 12, 8)
-    rows = [] # the peak
-    for i in range(17):
-        a = -1.15 + 2.3 * i / 16; e = 11 * math.cos(a) ** .7
-        rows.append([bm.verts.new(V((15.2 + r * e / 11) * math.cos(a) + (r * e / 11) * .25, 5.4 - .012 * r * r + dy, (14.8 + r * e / 26) * math.sin(a))) for r, dy in ((0, 0), (6, .2), (11, 0), (11, -.9), (6, -.7), (0, -.9))])
-    for A, B in zip(rows, rows[1:]):
-        for j in range(5): bm.faces.new((A[j], A[j + 1], B[j + 1], B[j])).material_index = DARK
 def shades(bm):
     for s in (1, -1): ball(bm, (13.6, 1.2, 5.3 * s), (2, 3.5, 4.5), DARK, 20, 12, Matrix.Rotation(-.36 * s, 4, 'Y')); rod(bm, (11.4, 2.2, 9.4 * s), (-1, 1.4, 14.7 * s), .7, DARK, seg=8)
     rod(bm, (15, 2, -1.6), (15, 2, 1.6), .8, DARK, seg=8)
 def visor(bm): ring(bm, -1.2, 5, 2.2, DARK, 0, 28, -1.25, 1.25)
+# the part of the beard that sits on the jaw; the long part hangs from it and is drawn by figure.js
+def on_head(d):
+    from mathutils.bvhtree import BVHTree
+    h = bpy.data.objects['head']; T = BVHTree.FromPolygons([v.co for v in h.data.vertices], [p.vertices for p in h.data.polygons]); return T.ray_cast(d * 40, -d)[0]
+def beard(bm):
+    n, m, rows = 44, 9, []
+    for i in range(n + 1):
+        a = math.radians(-96 + 192 * i / n); k = abs(i / n * 2 - 1); top, low = -5.6 + 8.6 * k ** 3, -14.4 + 14.4 * k ** 4; r = []
+        for j in range(m + 1):
+            t = j / m; y = top + (low - top) * t; d = V(13 * math.cos(a), y, 13 * math.sin(a)).normalized(); r.append(bm.verts.new(on_head(d) + d * (-.5 + 2.9 * math.sin(math.pi * min(1, .06 + t * .8)) ** .6 * (1 - .45 * k ** 3))))
+        rows.append(r)
+    for A, B in zip(rows, rows[1:]):
+        for j in range(m): bm.faces.new((A[j], B[j], B[j + 1], A[j + 1])).material_index = HAIR
+def moustache(bm): # two brushed halves with proud little tips
+    for s in (-1, 1):
+        for z, y, w, q in spline([(.5, -4.3, 1.2, .3), (2.4, -4.3, 1.9, .9), (4.8, -5.3, 1.7, 1.2), (7.2, -6.1, 1.15, 1.6), (9, -5.4, .7, 2.2), (9.8, -4, .35, 2.7)], 22): d = V(math.sqrt(max(1, 169 - z * z)), y, z * s).normalized(); ball(bm, on_head(d) + d * (.7 + q), w, HAIR2, 12, 8)
+# a knitted cap
+def taqiyah(bm):
+    S = spline([(14.7, 4.2), (15.3, 5), (15.2, 8), (14.5, 11.6), (12, 14.8), (7.6, 16.9), (.4, 17.6)], 18); loft(bm, [[(R * math.cos(a), y, R * math.sin(a)) for a in (2 * math.pi * i / 40 for i in range(40))] for R, y in S], CAPE)
+    for i in range(24): a = 2 * math.pi * i / 24; ball(bm, (15.2 * math.cos(a), 6.6, 15.2 * math.sin(a)), (.8, .9, .8), WHITE, 8, 6)
 def crown(bm):
     n = 40; prof = lambda i: 14.6 + 6.4 * abs(((i / n * 5) % 1) * 2 - 1); R0, R1 = 13, 14.4
     def row(r, y): return [bm.verts.new(V((r + (y(i) - 10) * .12) * math.cos(2 * math.pi * i / n), y(i), (r + (y(i) - 10) * .12) * math.sin(2 * math.pi * i / n))) for i in range(n)]
@@ -112,9 +153,9 @@ def crown(bm):
     for k in range(5): a = 2 * math.pi * (k + .5) / 5; ball(bm, (14.6 * math.cos(a), 12.2, 14.6 * math.sin(a)), 1.3, DARK, 10, 8)
 
 for o in list(bpy.data.objects): bpy.data.objects.remove(o)
-P = [paint(blend('head', head, .8, 1300, 8), lambda c, n: SKIN), paint(blend('hand', hand, .45, 420, 4), lambda c, n: SKIN), paint(blend('shoe', shoe, .5, 460, 5), lambda c, n: SHOE)]
-s = paint(blend('sole', sole, .5, 260, 2), lambda c, n: SOLE); P.append(s)
-P += [paint(blend('hood', hood, .6, 620, 8), lambda c, n: SHIRT), hard('tassel', tassel), hard('veil', veil), hard('bell', bell, .5), hard('band', band), hard('cap', cap), hard('shades', shades), hard('visor', visor), hard('crown', crown)]
+P = [paint(blend('head', head, .8, 1300, 8), lambda c, n: SKIN), paint(blend('hand', hand, .4, 900, 9), lambda c, n: SKIN), hard('shoe', shoe)]
+P.append(hard('sole', sole))
+P += [paint(blend('hood', hood, .5, 1200, 14), lambda c, n: SHIRT), hard('tassel', tassel), hard('beard', beard), paint(blend('moustache', moustache, .3, 900, 3), lambda c, n: HAIR2), hard('taqiyah', taqiyah), hard('veil', veil), hard('bell', bell, .5), hard('band', band), hard('foot', foot), hard('taraza', taraza), hard('tarbouche', tarbouche, .8), hard('teapot', teapot), hard('glass', glass), hard('pouf', pouf), hard('shades', shades), hard('visor', visor), hard('crown', crown)]
 
 names, blob, info = [], b'', {}
 for o in P:

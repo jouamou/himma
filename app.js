@@ -1,6 +1,7 @@
 import { EX, byId, CODES, FOOD, regionOf, isHot, imperial, lowerBmi, weekStart } from './data.js';
 import * as E from './engine.js';
 import { line, nick, level, need, RANKS } from './coach.js';
+import { ACT, POKES } from './acts.js';
 import { figure, draw, mount, place, dress, HAT } from './figure.js';
 import { heat, tint, css, rgb } from './heat.js';
 import { WORDS } from './words.js';
@@ -8,7 +9,7 @@ import { distance } from './prayer.js';
 import { food, parse, grams, kcalOf, protOf, foodName, complete } from './foodlog.js';
 import { FOODS } from './foods.js';
 import * as R from './radio.js';
-import { L, N, tip, foods, sources, cityName, wordAr, isAr, speak } from './lang.js';
+import { L, N, tip, foods, sources, cityName, wordAr, isAr, speak, fill } from './lang.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)], app = $('#app'), dlg = $('#dlg'), tabs = $('#tabs');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -172,7 +173,7 @@ function viewToday() {
   if (s.light && type !== 'rest') notes.push(`<b>${L`Easier week`}</b>${L`Fewer sets on purpose. Your body builds up while it recovers.`}`);
   const ps = E.parts(s.steps), sum = {}; ps.forEach(x => sum[x.k] = (sum[x.k] || 0) + x.sec);
   const list = []; s.steps.forEach(x => { if (!x.id) return; const l = list.at(-1), same = list.find(y => y.id === x.id && y.k === x.k); if (same) same.n++; else list.push({ ...x, n: 1 }); });
-  const walk = E.walkGoal(S.p), lead = done.length ? L`Done today: ${done.reduce((a, x) => a + x.min, 0)} minutes. Rest well.` : idle ? L`Rest day. Walk, and stretch if you like.` : L`${L(KIND[kind])} day, week ${E.weekNo(S.p, d) + 1}`, first = E.addDays(d, -((new Date().getDay() - order(S.p)[0] + 7) % 7)), wkn = S.done.filter(x => x.d >= first && x.type !== 'stretch').length, k = rank(), gone = E.away(S, d), mood = done.length ? 'joy' : idle ? 'zzz' : gone >= 5 ? 'shock' : 'meh', act0 = done.length ? 'proud' : 'idle';
+  const walk = E.walkGoal(S.p), lead = done.length ? L`Done today: ${done.reduce((a, x) => a + x.min, 0)} minutes. Rest well.` : idle ? L`Rest day. Walk, and stretch if you like.` : L`${L(KIND[kind])} day, week ${E.weekNo(S.p, d) + 1}`, first = E.addDays(d, -((new Date().getDay() - order(S.p)[0] + 7) % 7)), wkn = S.done.filter(x => x.d >= first && x.type !== 'stretch').length, k = rank(), gone = E.away(S, d), mood = done.length ? 'joy' : idle ? 'zzz' : gone >= 5 ? 'shock' : 'meh', act0 = done.length ? 'tea' : idle ? 'nap' : gone >= 5 ? 'belgha' : 'idle';
   const tile = (id, big, of, name, share, lab = '') => `<button class="tile" id="${id}"${lab ? ` aria-label="${lab}"` : ''}><b>${big}${of ? `<small> ${of}</small>` : ''}</b><span>${name}</span><i><u style="width:${Math.min(100, share * 100)}%"></u></i></button>`, left = t.kcal - eat;
   show(`${head(dn(new Date().getDay()), '', `<button class="lv" id="lv0">${L`Level ${k.lv}`}</button>${gear()}`)}<p class="soft">${lead}</p>
   <button class="hero" id="poke" aria-label="${L`Your coach`}">${S.set.fun ? `<span class="bub" role="status">${joke(done.length ? 'over' : gone >= 5 ? 'back' : idle ? 'rest' : 'train', E.daysBetween('2026-01-01', d))}</span>` : ''}<span class="lap">${effort(s.steps)}<span class="in">${act(act0, '', { mood })}</span></span></button>
@@ -187,7 +188,7 @@ function viewToday() {
   <button class="row" id="pos"><span class="t"><b>${L`How to sit`}</b><em>${L`Five points, and breaks for the office or home`}</em></span>${ic('go', 'go')}</button>
   <label class="row"><span class="t"><b>${L`Fasting today`}</b><em>${L`Lighter training, meals moved to the evening`}</em></span><input type="checkbox" id="fast" style="width:24px;height:24px;accent-color:var(--track)"${D.fast ? ' checked' : ''}></label></details></div>`, true);
   anim($('#poke .fig'), ACT[act0], { mood }); $('#lv0').onclick = () => go('progress'); $('#wks').onclick = () => go('plan'); $('#day').ontoggle = e => { viewToday.day = e.target.open; };
-  $('#poke').onclick = () => { const b = $('.bub'), n = viewToday.poke = (viewToday.poke ?? new Date().getMinutes()) + 1; if (b) { b.textContent = joke('poke', n); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); } const g = $('#poke .fig'); anim(g, ACT[n % 2 ? 'joy' : 'shrug'], { mood: n % 2 ? 'shock' : 'smug' }); buzz(15); clearTimeout(viewToday.t); viewToday.t = setTimeout(() => g.isConnected && anim(g, ACT[act0], { mood }), 1700); };
+  $('#poke').onclick = () => { const b = $('.bub'), n = viewToday.poke = (viewToday.poke ?? new Date().getMinutes()) + 1; if (b) { b.textContent = joke('poke', n); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); } const g = $('#poke .fig'); const [k2, m2, sec2] = POKES[n % POKES.length]; anim(g, ACT[k2], { mood: m2 }); buzz(15); clearTimeout(viewToday.t); viewToday.t = setTimeout(() => g.isConnected && anim(g, ACT[act0], { mood }), sec2 * 1000); };
   $('#pos').onclick = posture; $('#brk').onclick = () => rest2('office'); $('#mv').ontoggle = e => { viewToday.open = e.target.open; }; $('#word')?.addEventListener('click', () => words(w)); $('#slots')?.addEventListener('click', () => edit('time')); $('#rh')?.addEventListener('click', () => edit('place', () => edit('time')));
   $('#start').onclick = () => play(s.steps, s.type); $('#rad').onclick = radio; $$('[name=kt]').forEach(r => r.onchange = () => { kindToday = r.value === (type === 'rest' ? 'stretch' : type) ? null : r.value; again(); }); $('#sh1')?.addEventListener('click', () => edit('goal')); $('#sh0')?.addEventListener('click', () => { S.set.noshape = true; save(); again(); }); $$('[name=mt]').forEach(r => r.onchange = () => { minToday = +r.value; stay(viewToday); $('#set').onclick = settings; });
   const again = () => { stay(() => go('today')); };
@@ -287,7 +288,7 @@ function viewProgress() {
   const u = S.p.imperial ? LB : 1, again = () => stay(() => go('progress')), all = S.done.reduce((s, x) => s + x.min, 0), when = F.date && dstr(F.date, { day: 'numeric', month: 'long', year: 'numeric' });
   const k = rank(), from = S.p.kg, diff = F.kg - from;
   show(`${head('Progress', '', gear())}<div class="card level"><div class="who">${act('proud', '', { mood: 'smug' })}</div><p class="huge">${L`Level ${k.lv}`}</p><p class="nm">${k.name}</p><div class="meter"><i style="width:${k.share * 100}%"></i></div><p class="soft">${L`${k.left} points to level ${k.lv + 1}`}</p>
-  <div class="kit" role="list">${RANKS.slice(1).map((x, i) => `<div role="listitem" class="${k.lv >= x[0] ? 'got' : ''}" aria-label="${L`Level ${x[0]}`}: ${x[isAr() ? 4 : 3]}">${hat(i + 1)}<span>${k.lv >= x[0] ? '✓' : x[0]}</span></div>`).join('')}</div>
+  <div class="kit" role="list">${RANKS.slice(1).map((x, i) => `<div role="listitem" class="${k.lv >= x[0] ? 'got' : ''}" aria-label="${L`Level ${x[0]}`}: ${fill(x[isAr() ? 4 : 3])}">${hat(i + 1 + (i > 3 && S.p.sex === 'f' ? 2 : 0))}<span>${k.lv >= x[0] ? '✓' : x[0]}</span></div>`).join('')}</div>
   <details><summary><span>${L`How to earn points`}</span>${ic('go', 'go')}</summary><table>${[['A training session', 'train'], ['Coming back after a break', 'back'], ['A stretching session', 'stretch'], ['Your daily walk', 'walk'], ...(S.p.flags.includes('ed') ? [] : [['A day of food written down', 'food'], ['A weigh-in', 'weigh']]), ['A posture break', 'desk']].map(([n, x]) => `<tr><td>${L(n)}</td><td>+${E.POINTS[x]}</td></tr>`).join('')}</table><p style="padding-top:10px">${L`A missed day never costs points. What you weigh or how little you eat never earns any.`}</p></details></div>
   <h2>${L`Weight`}</h2><div class="nums plain"><div><span>${L`At first`}</span><b>${wt(from)}</b></div><div><span>${L`Now`}</span><b>${wt(F.kg)}</b></div><div><span>${L`Difference`}</span><b>${delta(diff)}</b></div></div><p class="soft small" style="margin-top:10px">${Math.abs(lost) < .1 ? L`Your starting point.` : lost > 0 ? L`${wt(Math.abs(lost))} lost since ${dstr(S.p.since || S.p.start)}.` : L`${wt(Math.abs(lost))} gained since ${dstr(S.p.since || S.p.start)}.`} ${L(tr.length > 2 ? 'This is your weekly average, which hides daily water changes.' : 'Weigh yourself in the morning, two or three times a week.')}</p>
   <button class="btn" id="w" style="margin:18px 0 6px">${L`Add today’s weight`}</button>
@@ -352,14 +353,6 @@ function anim(c, e, o = {}) { // a figure that moves, for as long as it is on th
 }
 function turnable(c) { let x = null; c.classList.add('turn'); c.onpointerdown = e => { x = e.clientX; c.setPointerCapture(e.pointerId); if (P) P.turnBack = 0; }; c.onpointermove = e => { if (x === null) return; c.turn = Math.max(-150, Math.min(150, (c.turn || 0) - (e.clientX - x) * .6)); x = e.clientX; }; c.onpointerup = c.onpointercancel = () => { x = null; }; } // drag to see the move from another side
 const chrome = c => { if (chrome.was === c) return; chrome.was = c; $$('meta[name=theme-color]').forEach(m => { m.dataset.c ??= m.content; m.content = c || m.dataset.c; }); };
-const W2 = [[93, 138], [107, 138]], still2 = (H, o) => ({ p: [100, 82], t: 0, H, F: W2, ...o });
-const ACT = { // what the coach does between exercises
-  idle: { front: 1, spr: 3.4, pose: [still2([[80, 78], [120, 78]]), still2([[79, 77], [121, 77]], { p: [100, 83.4] })] },
-  joy: { front: 1, spr: .8, pose: [still2([[57, 24], [143, 24]], { p: [100, 87] }), still2([[59, -4], [141, -4]], { p: [100, 66], F: [[84, 118], [116, 118]] })] },
-  shrug: { front: 1, spr: 2.6, pose: [still2([[76, 66], [124, 66]]), still2([[62, 40], [138, 40]], { p: [100, 81] })] },
-  proud: { front: 1, spr: 2.4, pose: [still2([[82, 76], [118, 76]]), still2([[82, 76], [142, 12]])] },
-};
-for (const k in ACT) ACT[k].key = k;
 const act = (k, cls = '', o) => figure(ACT[k], 0, cls, o);
 const confetti = () => `<div class="conf" aria-hidden="true">${Array.from({ length: 26 }, (_, i) => `<i style="left:${(i * 37) % 100}%;animation-delay:${(i * 7 % 10) / 9}s;--r:${i * 47 % 360}deg;--c:${['var(--gold)', '#fff', 'var(--ink)'][i % 3]}"></i>`).join('')}</div>`;
 function scene(cls, html, done) { open(`<div class="scene ${cls}">${html}<button class="btn" data-x>${L`Continue`}</button></div>`); dlg.classList.add('full'); const end = () => { if (dlg.open) return; dlg.removeEventListener('close', end); dlg.classList.remove('full'); done?.(); }; dlg.addEventListener('close', end); } // the sheet before it may still be reporting its own close
@@ -370,7 +363,7 @@ function levelUp() { // once for each new level, after whatever earned it
   scene('gold', `${confetti()}<div class="who">${act('joy', '', { mood: 'joy', medal: 1 })}</div><h2 id="dt" class="huge">${L`Level ${k.lv}`}</h2><p class="nm">${k.name}</p><p>${got ? L`Your coach now wears ${k.gift}.` : ''} ${joke('level', k.lv)}</p>`, () => go(tab)); anim($('.who .fig', dlg), ACT.joy, { mood: 'joy', medal: 1 }); beep(784, .12); setTimeout(() => beep(988, .12), 130); setTimeout(() => beep(1318, .4), 260); buzz([40, 40, 120]);
 }
 function weighed(before) { // start, now and the difference, with an opinion
-  const now = S.weights[today()], d = now - S.p.kg, step = before === null ? 0 : now - before, dir = S.p.aim === 'build' ? -1 : 1, k = Math.abs(step) < .15 ? 'same' : S.p.aim === 'keep' ? (Math.abs(now - S.p.goal) < 1 ? 'good' : 'bad') : step * dir < 0 ? 'good' : 'bad', pose = k === 'good' ? 'joy' : k === 'bad' ? 'shrug' : 'idle', mood = k === 'good' ? 'joy' : k === 'bad' ? 'smug' : 'meh', e = { ...ACT[pose], prop: 'scale' };
+  const now = S.weights[today()], d = now - S.p.kg, step = before === null ? 0 : now - before, dir = S.p.aim === 'build' ? -1 : 1, k = Math.abs(step) < .15 ? 'same' : S.p.aim === 'keep' ? (Math.abs(now - S.p.goal) < 1 ? 'good' : 'bad') : step * dir < 0 ? 'good' : 'bad', pose = k === 'good' ? 'joy' : k === 'bad' ? 'haggle' : 'idle', mood = k === 'good' ? 'joy' : k === 'bad' ? 'smug' : 'meh', e = { ...ACT[pose], prop: 'scale' };
   scene('calm', `<h2 id="dt" class="sr">${L`Weight today`}</h2><div class="nums"><div><span>${L`At first`}</span><b>${wt(S.p.kg)}</b></div><div><span>${L`Now`}</span><b data-n>${wt(now)}</b></div><div><span>${L`Difference`}</span><b>${delta(d)}</b></div></div><div class="who">${act(pose, '', { mood })}</div><p>${joke(k, Object.keys(S.weights).length) || L`Saved. Your calories follow your weight.`}</p>`, () => setTimeout(levelUp, 60)); anim($('.who .fig', dlg), { ...e, key: 'sc' + pose }, { mood }); count($('[data-n]', dlg), before ?? S.p.kg, now, wt);
 }
 
